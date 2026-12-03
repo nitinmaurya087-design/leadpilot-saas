@@ -8,11 +8,11 @@ This runbook documents the verified production configuration, architecture, depl
 
 | Tier | Provider / Plan | Endpoint / Identifier | Status |
 |---|---|---|---|
-| **Frontend Web (`apps/web`)** | **Vercel Hobby** (`$0/mo`) | `https://leadpilot-web-lemon.vercel.app` | Deployed (requires `VITE_API_BASE_URL` env var + redeploy from latest `main`; disable Deployment Protection in Vercel Dashboard for public access) |
-| **Backend API (`backend/`)** | **Render Free Web Service** (`$0/mo`, Docker) | `https://leadpilot-backend-o1j0.onrender.com/api/v1` | Running earlier commit (`ce30ca2`); requires push + redeploy for latest security & AI retry hardening |
-| **Database** | **Neon PostgreSQL 16 Free** (`$0/mo`) | Project `leadpilot-prod-test` (`production` / `neondb`) | Active (`postgresql`, Flyway `V1`–`V9` applied) |
-| **AI Inference** | **Ollama Cloud / Compatible HTTP API** | `OLLAMA_BASE_URL` + `OLLAMA_API_KEY` | Requires valid `OLLAMA_API_KEY` and an available model on Render (see Known Limitations below) |
-| **Mobile (`apps/mobile`)** | **Expo EAS Build** (Android APK Free / iOS `$99/yr` Apple Dev) | Configured in `apps/mobile/eas.json` | Production URL configured; store binaries not yet built/signed |
+| **Frontend Web (`apps/web`)** | **Vercel Hobby** (`$0/mo`) | `https://leadpilot-web-lemon.vercel.app` | **LIVE & PUBLIC** (`ssoProtection: null`, `VITE_API_BASE_URL` configured; commit `a8480216c558f146c307ff967b7bb8c3b5ad2b60`; 9/9 live browser QA checks passed) |
+| **Backend API (`backend/`)** | **Render Free Web Service** (`$0/mo`, Docker) | `https://leadpilot-backend-o1j0.onrender.com/api/v1` | **UP** (running commit `ce30ca2`; awaiting manual Render deploy of latest `main` commit `a848021` for Swagger lock-down, `UserDetailsServiceAutoConfiguration` removal, and `OllamaAiService` retry/Bearer support) |
+| **Database** | **Neon PostgreSQL 16 Free** (`$0/mo`) | Project `leadpilot-prod-test` (`production` / `neondb`) | **VERIFIED LIVE** (`postgresql`, Flyway `V1`–`V9` applied; browser + API persistence verified) |
+| **AI Inference** | **Ollama Cloud / Compatible HTTP API** | `OLLAMA_BASE_URL` + `OLLAMA_API_KEY` | **FAILING ON CURRENT RENDER (`HTTP 402`)** — Render returns `502 BAD_GATEWAY` (`HTTP 402` from Ollama Cloud on `mimo-v2.6-pro`, `minimax-m3`, `deepseek-v4.1-flash`); requires Render deploy of `a848021` + active `OLLAMA_API_KEY` / model tier quota |
+| **Mobile (`apps/mobile`)** | **Expo EAS Build** (Android APK Free / iOS `$99/yr` Apple Dev) | Configured in `apps/mobile/eas.json` (`production-apk` + `preview`) | **BLOCKED ON `eas login`** (`com.leadpilot.app`, `version 1.0.0`, `versionCode 1`, HTTPS URL verified; awaiting `npx eas-cli login` to generate signed `.apk`) |
 
 ---
 
@@ -51,6 +51,10 @@ This runbook documents the verified production configuration, architecture, depl
 | `preview` | `https://leadpilot-backend-o1j0.onrender.com/api/v1` | Android internal `.apk` |
 | `production` | `https://leadpilot-backend-o1j0.onrender.com/api/v1` | Android `.aab` + iOS archive |
 
+### D. Vercel & Render Deployment Identifiers
+- **GitHub Repository (`main`):** `https://github.com/nitinmaurya087-design/leadpilot-saas` (`a8480216c558f146c307ff967b7bb8c3b5ad2b60` deployed to Vercel)
+- **Public Android APK Download URL:** Pending `eas build --platform android --profile preview` (`VITE_ANDROID_APK_URL` unset; web UI displays honest pending state cleanly)
+
 ---
 
 ## 3. Database Migrations & Backup Strategy (Neon PostgreSQL 16)
@@ -77,7 +81,15 @@ This runbook documents the verified production configuration, architecture, depl
 
 ---
 
-## 6. Maintenance & Release Verification Checklist
+## 6. Observed Verification Results & Known Limitations
+
+- **Backend (`cd backend && mvn test`):** `7/7` passed (`BUILD SUCCESS`, zero generated password warnings).
+- **Web (`typecheck`, `npm run test:web`, `vite build`):** Passed (`0` TS errors, `7/7` Vitest passed, production bundle `dist/` verified cleanly).
+- **Mobile (`typecheck`, `npm run test:mobile`, `npx expo config --type public`):** Passed (`0` TS errors, `7/7` contract/config tests passed).
+- **Live Browser QA (`https://leadpilot-web-lemon.vercel.app`):** `9/9` passed against Render + Neon (public load, promo modal, `/signup`, profile onboarding, live `/app` dashboard, buyer lead creation, `/app/leads` direct reload SPA rewrite, logout, re-login Neon persistence, 0 console errors, 0 failed network requests).
+- **Live API E2E (`node scripts/test-production-live.mjs` against Render):** `11/12` passed (health, `401` auth guard, CORS, signup, JWT refresh rotation + replay `401`, onboarding, leads CRUD + notes, approval v2 edit/approve/`428` gate, analytics, cross-tenant isolation, logout/re-login persistence). **1 failed:** AI inference (`HTTP 402` from Ollama Cloud on prior Render deployment `ce30ca2`).
+
+## 7. Maintenance & Release Verification Checklist
 1. Before merging backend changes: `cd backend && mvn test`
 2. Before releasing web: `npm --workspace=@leadpilot/web run typecheck && npm run test:web && npm --workspace=@leadpilot/web run build`
 3. Before releasing mobile: `npm --workspace=@leadpilot/mobile run typecheck && npm run test:mobile`
