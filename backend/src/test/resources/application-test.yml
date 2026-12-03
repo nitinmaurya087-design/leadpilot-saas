@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:leadpilot_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+leadpilot:
+  demo-mode: true
+  allow-external-outbound: false
+  jwt-secret: test-only-secret-key-at-least-32-bytes-long
+  encryption-key: test-only-aes-key-at-least-32-bytes-long
+  ai:
+    ollama-enabled: true
+    ollama-base-url: http://127.0.0.1:11434
+    ollama-model: qwen3.5:4b
+    connect-timeout-ms: 5000
+    request-timeout-ms: 120000

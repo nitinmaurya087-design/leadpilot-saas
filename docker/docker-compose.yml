@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: leadpilot-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-leadpilot}
+      POSTGRES_USER: ${POSTGRES_USER:-leadpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-leadpilot} -d ${POSTGRES_DB:-leadpilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: leadpilot-backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-leadpilot}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-leadpilot}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      LEADPILOT_JWT_SECRET: ${LEADPILOT_JWT_SECRET:-replace_with_at_least_32_byte_random_secret_for_prod}
+      LEADPILOT_ENCRYPTION_KEY: ${LEADPILOT_ENCRYPTION_KEY:-replace_with_32_byte_aes_gcm_key_prod}
+      LEADPILOT_CORS_ORIGINS: ${LEADPILOT_CORS_ORIGINS:-http://localhost:5173,http://localhost:8081}
+      OLLAMA_ENABLED: ${OLLAMA_ENABLED:-true}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
+      LEADPILOT_DEMO_MODE: ${LEADPILOT_DEMO_MODE:-true}
+      LEADPILOT_ALLOW_EXTERNAL_OUTBOUND: ${LEADPILOT_ALLOW_EXTERNAL_OUTBOUND:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

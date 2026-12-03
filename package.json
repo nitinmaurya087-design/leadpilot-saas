@@ -1,0 +1,26 @@
+{
+  "name": "leadpilot-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LeadPilot AI-powered multi-industry client acquisition, outreach, approval, and CRM SaaS platform",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@leadpilot/local-api run dev",
+    "dev:backend": "cd backend && mvn spring-boot:run",
+    "dev:web": "npm --workspace=@leadpilot/web run dev",
+    "dev:mobile": "npm --workspace=@leadpilot/mobile run start",
+    "dev": "bash scripts/dev.sh",
+    "build:packages": "npm --workspace=@leadpilot/shared-types run build && npm --workspace=@leadpilot/design-system run build && npm --workspace=@leadpilot/api-client run build",
+    "build:web": "npm --workspace=@leadpilot/web run build",
+    "test:api": "npm --workspace=@leadpilot/local-api run test",
+    "test:backend": "cd backend && mvn test",
+    "test:web": "npm --workspace=@leadpilot/web run test",
+    "test:mobile": "npm --workspace=@leadpilot/mobile run test",
+    "typecheck": "npm --workspace=@leadpilot/shared-types run typecheck && npm --workspace=@leadpilot/design-system run typecheck && npm --workspace=@leadpilot/api-client run typecheck && npm --workspace=@leadpilot/local-api run typecheck && npm --workspace=@leadpilot/web run typecheck && npm --workspace=@leadpilot/mobile run typecheck",
+    "verify": "bash scripts/verify-all.sh"
+  }
+}

@@ -1,0 +1,11 @@
+package com.leadpilot.repository;
+
+import com.leadpilot.domain.ExportJobEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface ExportJobRepository extends JpaRepository<ExportJobEntity, UUID> {
+    List<ExportJobEntity> findByWorkspaceIdOrderByCreatedAtDesc(UUID workspaceId);
+}

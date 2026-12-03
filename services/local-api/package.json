@@ -1,0 +1,17 @@
+{
+  "name": "@leadpilot/local-api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types src/index.ts",
+    "start": "node --experimental-strip-types src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test src/__tests__/*.test.ts"
+  },
+  "dependencies": {
+    "@leadpilot/shared-types": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

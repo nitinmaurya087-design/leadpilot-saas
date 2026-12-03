@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --lp-bg: #000000;
+    --lp-bg-secondary: #111111;
+    --lp-card: #181818;
+    --lp-border: #292929;
+    --lp-text: #FFFFFF;
+    --lp-text-muted: #A1A1A1;
+  }
+
+  body {
+    background-color: #000000;
+    color: #FFFFFF;
+  }
+
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
+  }
+}
+
+/* Prevent scroll chaining behind modal dialogs */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 100;
+  background: #FFFFFF;
+  color: #000000;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+}
+
+/* Smooth fade-up entry respecting reduced motion */
+@keyframes lpFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lpStudioBreath {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.014);
+  }
+}
+
+.lp-reveal {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-reveal {
+    animation: lpFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .lp-studio-motion {
+    animation: lpStudioBreath 9s ease-in-out infinite;
+  }
+}
+
+/* Responsive container-query table helper */
+.lp-table-region {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+@container (width < 640px) {
+  .lp-responsive-table table,
+  .lp-responsive-table thead,
+  .lp-responsive-table tbody,
+  .lp-responsive-table tr,
+  .lp-responsive-table th,
+  .lp-responsive-table td {
+    display: block;
+  }
+
+  .lp-responsive-table thead {
+    display: none;
+  }
+
+  .lp-responsive-table tbody tr {
+    margin-bottom: 0.85rem;
+    border: 1px solid #292929;
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    background: #111111;
+  }
+
+  .lp-responsive-table tbody td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #A1A1A1;
+  }
+}

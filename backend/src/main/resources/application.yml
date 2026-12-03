@@ -1,0 +1,79 @@
+server:
+  port: ${PORT:8080}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+
+spring:
+  application:
+    name: leadpilot-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/leadpilot}
+    username: ${SPRING_DATASOURCE_USERNAME:leadpilot}
+    password: ${SPRING_DATASOURCE_PASSWORD:change_me_local_only}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: ${DB_MIN_IDLE:1}
+      connection-timeout: ${DB_CONNECT_TIMEOUT_MS:20000}
+      idle-timeout: 180000
+      max-lifetime: 300000
+      keepalive-time: 60000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+
+leadpilot:
+  demo-mode: ${LEADPILOT_DEMO_MODE:true}
+  allow-external-outbound: ${LEADPILOT_ALLOW_EXTERNAL_OUTBOUND:false}
+  jwt-secret: ${LEADPILOT_JWT_SECRET:local-dev-only-jwt-signing-key-change-for-production-256bit}
+  encryption-key: ${LEADPILOT_ENCRYPTION_KEY:local-dev-only-aes-key-32-chars-min}
+  cors:
+    allowed-origins: ${LEADPILOT_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081}
+  ai:
+    provider: ${LEADPILOT_AI_PROVIDER:ollama}
+    ollama-enabled: ${OLLAMA_ENABLED:true}
+    ollama-base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+    ollama-api-key: ${OLLAMA_API_KEY:}
+    ollama-model: ${OLLAMA_MODEL:qwen3.5:4b}
+    connect-timeout-ms: ${OLLAMA_CONNECT_TIMEOUT_MS:5000}
+    request-timeout-ms: ${OLLAMA_REQUEST_TIMEOUT_MS:120000}
+  discovery:
+    google-places-api-key: ${GOOGLE_PLACES_API_KEY:}
+    apollo-api-key: ${APOLLO_API_KEY:}
+  providers:
+    gmail-enabled: ${GMAIL_ENABLED:false}
+    microsoft-graph-enabled: ${MICROSOFT_GRAPH_ENABLED:false}
+    smtp-enabled: ${SMTP_ENABLED:false}
+    smtp-host: ${SMTP_HOST:}
+    smtp-port: ${SMTP_PORT:587}
+    smtp-user: ${SMTP_USER:}
+    smtp-pass: ${SMTP_PASS:}
+    smtp-from: ${SMTP_FROM:}
+    twilio-enabled: ${TWILIO_ENABLED:false}
+    twilio-account-sid: ${TWILIO_ACCOUNT_SID:}
+    twilio-auth-token: ${TWILIO_AUTH_TOKEN:}
+    twilio-from-number: ${TWILIO_FROM_NUMBER:}
+    exotel-enabled: ${EXOTEL_ENABLED:false}
+    whatsapp-enabled: ${WHATSAPP_ENABLED:false}
+    whatsapp-phone-number-id: ${META_PHONE_NUMBER_ID:}
+    whatsapp-access-token: ${WHATSAPP_ACCESS_TOKEN:}
+  storage:
+    local-root: ${LEADPILOT_STORAGE_DIR:./data/uploads}
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi.json
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

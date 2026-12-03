@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /login
+Disallow: /signup
+
+# Update the host URL below to match your production domain when deployed
+Sitemap: https://leadpilot.example/sitemap.xml

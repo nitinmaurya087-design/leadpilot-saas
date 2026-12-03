@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: leadpilot-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - key: LEADPILOT_DEMO_MODE
+        value: "false"
+      - key: LEADPILOT_ALLOW_EXTERNAL_OUTBOUND
+        value: "false"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MIN_IDLE
+        value: "1"
+      - key: DB_CONNECT_TIMEOUT_MS
+        value: "20000"
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: LEADPILOT_JWT_SECRET
+        generateValue: true
+      - key: LEADPILOT_ENCRYPTION_KEY
+        generateValue: true
+      - key: LEADPILOT_CORS_ORIGINS
+        sync: false
+      - key: OLLAMA_ENABLED
+        value: "true"
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_API_KEY
+        sync: false
+      - key: OLLAMA_MODEL
+        value: "qwen3.5:4b"
