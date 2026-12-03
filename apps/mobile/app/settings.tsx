@@ -37,7 +37,7 @@ export default function MobileSettingsScreen() {
           onChangeText={setServerDraft}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="http://10.16.192.161:8080/api/v1"
+          placeholder="https://leadpilot-backend-o1j0.onrender.com/api/v1"
           placeholderTextColor={colors.textSubtle}
           style={styles.input}
         />

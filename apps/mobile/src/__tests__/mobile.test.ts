@@ -90,12 +90,14 @@ describe('LeadPilot Expo Mobile App Structure & Safety Checks', () => {
         configuredEnvUrl?: string | null;
         expoHostCandidates: Array<string | null | undefined>;
         platformOs: string;
+        isDev?: boolean;
       }) => string;
     };
     const resolvedFromHostUri = pickMobileApiBaseUrl({
       configuredEnvUrl: 'http://localhost:8080/api/v1',
       expoHostCandidates: ['10.16.192.161:8081'],
       platformOs: 'ios',
+      isDev: true,
     });
     assert.equal(resolvedFromHostUri, 'http://10.16.192.161:8080/api/v1');
 
@@ -103,8 +105,25 @@ describe('LeadPilot Expo Mobile App Structure & Safety Checks', () => {
       configuredEnvUrl: undefined,
       expoHostCandidates: ['exp://10.16.192.161:8081/--/login'],
       platformOs: 'android',
+      isDev: true,
     });
     assert.equal(resolvedAndroidDevice, 'http://10.16.192.161:8080/api/v1');
+
+    const resolvedProd = pickMobileApiBaseUrl({
+      configuredEnvUrl: 'https://leadpilot-backend-o1j0.onrender.com/api/v1',
+      expoHostCandidates: ['10.16.192.161:8081'],
+      platformOs: 'ios',
+      isDev: false,
+    });
+    assert.equal(resolvedProd, 'https://leadpilot-backend-o1j0.onrender.com/api/v1');
+
+    const resolvedStandaloneFallback = pickMobileApiBaseUrl({
+      configuredEnvUrl: undefined,
+      expoHostCandidates: [],
+      platformOs: 'android',
+      isDev: false,
+    });
+    assert.equal(resolvedStandaloneFallback, 'https://leadpilot-backend-o1j0.onrender.com/api/v1');
   });
 });
 

@@ -228,72 +228,104 @@ public class OllamaAiService {
             );
         }
 
-        String modelToUse = resolveInstalledModel(status.installedModels());
-        long startNs = System.nanoTime();
-        try {
-            Map<String, Object> requestBody = new LinkedHashMap<>();
-            requestBody.put("model", modelToUse);
-            requestBody.put("stream", false);
-            requestBody.put("think", false);
-            requestBody.put("format", "json");
-            requestBody.put("keep_alive", "15m");
-            requestBody.put("messages", List.of(
-                Map.of("role", "system", "content", systemPrompt),
-                Map.of("role", "user", "content", userPrompt)
-            ));
-            requestBody.put("options", Map.of("temperature", 0.3, "num_predict", 512));
+        List<String> candidates = buildModelCandidates(status.installedModels());
+        ResponseStatusException lastUpstreamError = null;
 
-            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
-                .uri(URI.create(ollamaBaseUrl + "/api/chat"))
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofMillis(Math.max(5000, requestTimeoutMs)))
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)));
-            if (!ollamaApiKey.isBlank()) {
-                reqBuilder.header("Authorization", "Bearer " + ollamaApiKey);
-            }
-            HttpRequest request = reqBuilder.build();
+        for (String modelToUse : candidates) {
+            long startNs = System.nanoTime();
+            try {
+                Map<String, Object> requestBody = new LinkedHashMap<>();
+                requestBody.put("model", modelToUse);
+                requestBody.put("stream", false);
+                requestBody.put("think", false);
+                requestBody.put("format", "json");
+                requestBody.put("keep_alive", "15m");
+                requestBody.put("messages", List.of(
+                    Map.of("role", "system", "content", systemPrompt),
+                    Map.of("role", "user", "content", userPrompt)
+                ));
+                requestBody.put("options", Map.of("temperature", 0.3, "num_predict", 512));
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
+                    .uri(URI.create(ollamaBaseUrl + "/api/chat"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMillis(Math.max(5000, requestTimeoutMs)))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)));
+                if (!ollamaApiKey.isBlank()) {
+                    reqBuilder.header("Authorization", "Bearer " + ollamaApiKey);
+                }
+
+                HttpResponse<String> response = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() == 402 || response.statusCode() == 404 || response.statusCode() == 429) {
+                    String detail = extractErrorMessage(response.body());
+                    lastUpstreamError = new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "AI provider error from Ollama (" + modelToUse + "): HTTP " + response.statusCode() + detail
+                    );
+                    continue;
+                }
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    String detail = extractErrorMessage(response.body());
+                    throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "AI provider error from Ollama (" + modelToUse + "): HTTP " + response.statusCode() + detail
+                    );
+                }
+
+                JsonNode root = objectMapper.readTree(response.body());
+                String content = root.path("message").path("content").asText("");
+                if (content.isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Ollama returned an empty message content.");
+                }
+                Map<String, Object> parsedJson = parseJsonSafely(content);
+                int promptTokens = root.path("prompt_eval_count").asInt(0);
+                int evalTokens = root.path("eval_count").asInt(0);
+                long durationMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
+
+                return new AiGenerationResult(modelToUse, promptTokens + evalTokens, durationMs, parsedJson);
+            } catch (ResponseStatusException rse) {
+                if (rse.getStatusCode().value() == 502 && candidates.size() > 1) {
+                    lastUpstreamError = rse;
+                    continue;
+                }
+                throw rse;
+            } catch (Exception ex) {
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "AI provider error from Ollama (" + modelToUse + "): HTTP " + response.statusCode()
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "AI provider unavailable during Ollama request (" + modelToUse + "): " + ex.getMessage()
                 );
             }
-
-            JsonNode root = objectMapper.readTree(response.body());
-            String content = root.path("message").path("content").asText("");
-            if (content.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Ollama returned an empty message content.");
-            }
-            Map<String, Object> parsedJson = parseJsonSafely(content);
-            int promptTokens = root.path("prompt_eval_count").asInt(0);
-            int evalTokens = root.path("eval_count").asInt(0);
-            long durationMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
-
-            return new AiGenerationResult(modelToUse, promptTokens + evalTokens, durationMs, parsedJson);
-        } catch (ResponseStatusException rse) {
-            throw rse;
-        } catch (Exception ex) {
-            throw new ResponseStatusException(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                "AI provider unavailable during Ollama request (" + modelToUse + "): " + ex.getMessage()
-            );
         }
+        throw lastUpstreamError != null
+            ? lastUpstreamError
+            : new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No working Ollama model available on " + ollamaBaseUrl);
     }
 
-    private String resolveInstalledModel(List<String> installed) {
+    private List<String> buildModelCandidates(List<String> installed) {
         if (installed.isEmpty()) {
             throw new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "AI provider unavailable: No models are installed on Ollama host " + ollamaBaseUrl
             );
         }
-        if (installed.contains(configuredModel)) return configuredModel;
-        for (String m : installed) {
-            if (m.startsWith(configuredModel)) return m;
+        LinkedHashSet<String> ordered = new LinkedHashSet<>();
+        if (installed.contains(configuredModel)) {
+            ordered.add(configuredModel);
         }
-        return installed.getFirst();
+        for (String m : installed) {
+            if (m.startsWith(configuredModel)) {
+                ordered.add(m);
+            }
+        }
+        for (String prefix : List.of("qwen", "gemma", "gpt-oss", "deepseek", "mistral", "glm", "kimi")) {
+            for (String m : installed) {
+                if (m.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                    ordered.add(m);
+                }
+            }
+        }
+        ordered.addAll(installed);
+        return ordered.stream().limit(4).toList();
     }
 
     private Map<String, Object> parseJsonSafely(String content) {
@@ -373,5 +405,20 @@ public class OllamaAiService {
         if (v == null) return def;
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? def : s;
+    }
+
+    private String extractErrorMessage(String body) {
+        if (body == null || body.isBlank()) return "";
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            String err = node.path("error").asText(node.path("message").asText("")).trim();
+            if (!err.isEmpty()) {
+                return " — " + (err.length() > 160 ? err.substring(0, 160) : err);
+            }
+        } catch (Exception ignored) {
+            // fallback to plain snippet
+        }
+        String clean = body.replaceAll("\\s+", " ").trim();
+        return clean.isEmpty() ? "" : " — " + (clean.length() > 160 ? clean.substring(0, 160) : clean);
     }
 }

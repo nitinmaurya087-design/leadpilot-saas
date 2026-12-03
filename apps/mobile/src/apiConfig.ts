@@ -32,20 +32,32 @@ export function isLoopbackApiUrl(url: string): boolean {
   }
 }
 
+export const DEFAULT_PRODUCTION_API_URL = 'https://leadpilot-backend-o1j0.onrender.com/api/v1';
+
 export function pickMobileApiBaseUrl(options: {
   overrideUrl?: string | null;
   configuredEnvUrl?: string | null;
   expoHostCandidates: Array<string | null | undefined>;
   platformOs: string;
+  isDev?: boolean;
 }): string {
   const override = options.overrideUrl?.trim().replace(/\/$/, '');
   if (override) return override;
+
+  const isDev = options.isDev ?? true;
+  const envUrl = options.configuredEnvUrl?.trim().replace(/\/$/, '');
+
+  if (!isDev) {
+    if (envUrl && !isLoopbackApiUrl(envUrl)) {
+      return envUrl;
+    }
+    return DEFAULT_PRODUCTION_API_URL;
+  }
 
   const lanHost = options.expoHostCandidates
     .map((candidate) => extractHostFromUri(candidate))
     .find((host): host is string => Boolean(host));
 
-  const envUrl = options.configuredEnvUrl?.trim().replace(/\/$/, '');
   if (envUrl && (!isLoopbackApiUrl(envUrl) || !lanHost)) {
     return envUrl;
   }

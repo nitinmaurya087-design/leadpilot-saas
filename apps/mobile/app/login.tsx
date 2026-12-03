@@ -27,7 +27,7 @@ export default function LoginScreen() {
       const msg = err instanceof Error ? err.message : 'Login failed';
       setError(
         msg.toLowerCase().includes('network request failed')
-          ? `Network request failed connecting to ${apiBaseUrl}. Ensure Mac and phone are on the same Wi-Fi and test/set your Mac LAN IP below.`
+          ? `Network request failed connecting to ${apiBaseUrl}. Verify internet access or test the server URL below.`
           : msg
       );
     } finally {
@@ -114,13 +114,13 @@ export default function LoginScreen() {
         />
         {showServerConfig ? (
           <MobileCard title="Backend Server Connection">
-            <Text style={styles.label}>Spring Boot API Base URL (Mac LAN IP)</Text>
+            <Text style={styles.label}>Backend API Base URL</Text>
             <TextInput
               value={serverDraft}
               onChangeText={setServerDraft}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="http://10.16.192.161:8080/api/v1"
+              placeholder="https://leadpilot-backend-o1j0.onrender.com/api/v1"
               placeholderTextColor={colors.textSubtle}
               style={styles.input}
             />

@@ -19,13 +19,13 @@
       "infoPlist": {
         "NSFaceIDUsageDescription": "Authenticate quickly to LeadPilot workspaces.",
         "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true,
-          "NSAllowsArbitraryLoads": true
+          "NSAllowsLocalNetworking": true
         }
       }
     },
     "android": {
       "package": "com.leadpilot.app",
+      "versionCode": 1,
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
@@ -41,11 +41,6 @@
       "expo-router",
       "expo-local-authentication",
       "expo-notifications"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "leadpilot-mobile"
-      }
-    }
+    ]
   }
 }

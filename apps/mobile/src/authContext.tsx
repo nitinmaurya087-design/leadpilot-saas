@@ -19,6 +19,7 @@ export function resolveApiBaseUrl(overrideUrl?: string | null): string {
   return pickMobileApiBaseUrl({
     overrideUrl,
     configuredEnvUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
+    isDev: typeof __DEV__ === 'boolean' ? __DEV__ : false,
     expoHostCandidates: [
       expoConfig?.hostUri,
       expoGoConfig?.debuggerHost,
@@ -169,7 +170,14 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
         if (storedRefresh) setRefreshToken(storedRefresh);
         if (stored) {
           setToken(stored);
-          const client = new LeadPilotApiClient({ baseUrl: effectiveUrl, getToken: () => stored });
+          const client = new LeadPilotApiClient({
+            baseUrl: effectiveUrl,
+            getToken: () => stored,
+            getRefreshToken: () => storedRefresh,
+            onSessionRefreshed: (next) => {
+              void applyMobileSession(next);
+            },
+          });
           const me = await client.me();
           setSession(me);
         }

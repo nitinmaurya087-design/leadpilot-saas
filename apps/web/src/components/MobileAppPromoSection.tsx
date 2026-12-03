@@ -9,6 +9,7 @@ import {
   Bot,
   CalendarCheck,
   CheckCircle2,
+  Download,
   GitBranch,
   Lock,
   QrCode,
@@ -43,6 +44,8 @@ const FEATURE_BADGES = [
   { label: 'Business Analytics', icon: BarChart3, positionClass: 'lg:bottom-8 lg:-left-6' },
   { label: 'Secure Workspace', icon: Lock, positionClass: 'lg:-top-4 lg:right-8' },
 ];
+
+const ANDROID_APK_URL = (import.meta.env.VITE_ANDROID_APK_URL || '').trim();
 
 export function MobileAppPromoSection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -513,10 +516,43 @@ export function MobileAppPromoSection() {
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-[#A1A1A1]">
-              LeadPilot Mobile shares your live PostgreSQL database with the web app. Connect immediately via Expo Go on your local network or request early beta build access.
+              LeadPilot Mobile shares your live PostgreSQL database and Human Approval Gate with the web platform.
             </p>
 
-            <div className="mt-5 flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-[#262626] bg-[#111111] p-4">
+            <div className="mt-4 rounded-2xl border border-[#262626] bg-[#111111] p-4 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-white">LeadPilot for Android — v1.0.0 (`com.leadpilot.app`)</p>
+                <span className="rounded-full border border-[#292929] bg-black px-2.5 py-0.5 text-[10px] font-semibold text-[#A1A1A1]">
+                  {ANDROID_APK_URL ? 'RELEASE APK READY' : 'APK BUILD PENDING EAS SIGN-IN'}
+                </span>
+              </div>
+              <p className="text-[#A1A1A1] leading-relaxed">
+                Release notes: Production Render + Neon sync, JWT refresh restoration, Buyer/Seller CRM, AI outreach studio, and mandatory approval center.
+              </p>
+              <p className="text-[#A1A1A1] leading-relaxed">
+                Install steps: 1) Download the signed `.apk` on Android, 2) Allow installation from your browser if prompted, 3) Open LeadPilot and sign in or create an account.
+              </p>
+              {ANDROID_APK_URL ? (
+                <a
+                  href={ANDROID_APK_URL}
+                  download
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-[#E5E5E5] transition"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" /> Download for Android (APK)
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#292929] bg-black px-5 py-2 text-xs font-semibold text-[#737373] cursor-not-allowed"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" /> Download for Android (Awaiting EAS Build)
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-[#262626] bg-[#111111] p-4">
               <div className="shrink-0 rounded-xl border border-[#292929] bg-[#0B0B0B] p-2">
                 {qrSvg ? (
                   <div dangerouslySetInnerHTML={{ __html: qrSvg }} aria-label="QR code for LeadPilot Mobile preview" />

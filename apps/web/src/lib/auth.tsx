@@ -4,7 +4,7 @@ import type { AuthSession, Permission, UpdateProfileInput, UserProfile } from '@
 
 const TOKEN_STORAGE_KEY = 'leadpilot_access_token';
 const REFRESH_STORAGE_KEY = 'leadpilot_refresh_token';
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
 
 interface ToastMessage {
   id: string;

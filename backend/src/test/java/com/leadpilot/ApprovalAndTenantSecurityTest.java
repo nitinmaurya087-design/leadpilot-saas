@@ -75,4 +75,19 @@ class ApprovalAndTenantSecurityTest {
         ));
         assertThrows(SecurityException.class, () -> approvalEngineService.decide(UUID.randomUUID(), "APPROVE", "Attempt"));
     }
+
+    @Test
+    void rejectsWeakJwtSecretsInProductionModeAndPreservesValidTokens() {
+        assertThrows(IllegalStateException.class, () -> new JwtService("short-secret", false));
+        assertThrows(IllegalStateException.class, () -> new JwtService("local-dev-only-jwt-signing-key-change-for-production-256bit", false));
+        assertThrows(IllegalStateException.class, () -> new JwtService("REPLACE_WITH_MIN_32_BYTE_RANDOM_SECRET", false));
+
+        String prodSecret = "0123456789abcdef0123456789abcdef";
+        JwtService legacyCtor = new JwtService(prodSecret);
+        JwtService prodCtor = new JwtService(prodSecret, false);
+        UUID uid = UUID.randomUUID();
+        UUID wsId = UUID.randomUUID();
+        String token = legacyCtor.issueAccessToken(uid, "owner@example.com", wsId);
+        assertEquals(uid.toString(), prodCtor.parseToken(token).getSubject());
+    }
 }

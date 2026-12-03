@@ -26,15 +26,18 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
     private final String allowedOriginsRaw;
+    private final boolean exposeApiDocs;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
         RateLimitFilter rateLimitFilter,
-        @Value("${leadpilot.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081}") String allowedOriginsRaw
+        @Value("${leadpilot.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081}") String allowedOriginsRaw,
+        @Value("${leadpilot.security.expose-api-docs:${leadpilot.demo-mode:true}}") boolean exposeApiDocs
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.rateLimitFilter = rateLimitFilter;
         this.allowedOriginsRaw = allowedOriginsRaw;
+        this.exposeApiDocs = exposeApiDocs;
     }
 
     @Bean
@@ -42,6 +45,8 @@ public class SecurityConfig {
         http
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, authEx) -> {
@@ -55,8 +60,8 @@ public class SecurityConfig {
                     res.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient workspace permissions\"}");
                 })
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers(
                     "/api/v1/health",
                     "/api/v1/ready",
                     "/api/v1/public/**",
@@ -65,15 +70,19 @@ public class SecurityConfig {
                     "/api/v1/auth/refresh",
                     "/api/v1/auth/forgot-password",
                     "/api/v1/webhooks/**",
-                    "/api/v1/openapi.json",
-                    "/swagger-ui/**",
-                    "/swagger-ui.html",
-                    "/v3/api-docs/**",
                     "/actuator/health",
                     "/actuator/health/**"
-                ).permitAll()
-                .anyRequest().authenticated()
-            )
+                ).permitAll();
+                if (exposeApiDocs) {
+                    auth.requestMatchers(
+                        "/api/v1/openapi.json",
+                        "/swagger-ui/**",
+                        "/swagger-ui.html",
+                        "/v3/api-docs/**"
+                    ).permitAll();
+                }
+                auth.anyRequest().authenticated();
+            })
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
         return http.build();
