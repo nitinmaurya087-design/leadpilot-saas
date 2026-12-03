@@ -19,17 +19,20 @@ const PUBLIC_ROUTES = [
   { path: '/sales-automation', heading: /Automation With Mandatory Human Checkpoints/i },
   { path: '/security', heading: /Enterprise Tenant Isolation/i },
   { path: '/integrations', heading: /Honest Integration Status/i },
-  { path: '/pricing', heading: /Billing-Ready Plans/i },
+  { path: '/pricing', heading: /Workspace Access & Configurable Quota Tiers/i },
   { path: '/about', heading: /Human-First AI/i },
   { path: '/contact', heading: /Contact the LeadPilot Team/i },
   { path: '/book-demo', heading: /Schedule a Guided LeadPilot Walkthrough/i },
   { path: '/help', heading: /Guides, Role Permissions/i },
   { path: '/docs', heading: /LeadPilot Architecture & API Documentation/i },
-  { path: '/privacy', heading: /Privacy & Data Minimization/i },
-  { path: '/terms', heading: /Platform Terms/i },
+  { path: '/privacy-policy', heading: /LeadPilot Privacy Policy/i },
+  { path: '/privacy', heading: /LeadPilot Privacy Policy/i },
+  { path: '/terms', heading: /Terms and Conditions/i },
   { path: '/cookies', heading: /Essential Session Storage/i },
   { path: '/login', heading: /Sign In to LeadPilot/i },
   { path: '/signup', heading: /Create Your LeadPilot Organization/i },
+  { path: '/forgot-password', heading: /Reset Your Password/i },
+  { path: '/reset-password', heading: /Reset Your Password|Choose a New Password/i },
 ];
 
 function renderAt(route: string) {
@@ -345,5 +348,54 @@ describe('LeadPilot Web Public Routes, Interactive Controls & Auth Guard', () =>
       expect(screen.getByRole('button', { name: /Disconnect Gmail/i })).toBeInTheDocument();
       expect(screen.getByText(/PRODUCTION MODE — APPROVAL GATE ENFORCED/i)).toBeInTheDocument();
     });
+  });
+
+  it('validates and submits the dedicated /contact support form to /api/v1/public/inquiries', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: 'contact-inq-42',
+          inquiryType: 'CONTACT',
+          status: 'RECEIVED',
+          createdAt: '2026-12-03T10:30:00Z',
+          message: 'Your inquiry has been saved. We will respond via your contact email once reviewed.',
+        }),
+        { status: 201 }
+      )
+    );
+
+    renderAt('/contact');
+    fireEvent.click(screen.getByRole('button', { name: /Submit Inquiry/i }));
+    expect(screen.getByText(/Please enter your full name/i)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Elena Gomez' } });
+    fireEvent.change(screen.getByLabelText(/Work Email/i), { target: { value: 'elena@gomezrealty.com' } });
+    fireEvent.change(screen.getByLabelText(/Subject/i), { target: { value: 'Gmail OAuth Setup' } });
+    fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: 'Need help configuring OAuth callback for our brokerage workspace.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Inquiry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Submission Confirmed/i)).toBeInTheDocument();
+      expect(screen.getByText('contact-inq-42')).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets canonical URL, index meta on legal/public pages, and noindex on auth routes', async () => {
+    const p1 = renderAt('/privacy-policy');
+    await waitFor(() => {
+      expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+        'https://leadpilot-web-lemon.vercel.app/privacy-policy'
+      );
+      expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index, follow');
+    });
+    p1.unmount();
+
+    const p2 = renderAt('/forgot-password');
+    await waitFor(() => {
+      expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, nofollow');
+    });
+    p2.unmount();
   });
 });

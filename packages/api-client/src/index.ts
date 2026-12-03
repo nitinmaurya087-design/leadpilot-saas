@@ -314,14 +314,17 @@ export class LeadPilotApiClient {
 
   // Public Inquiries (Website Contact & Book Demo)
   submitPublicInquiry(payload: {
-    inquiryType: 'CONTACT' | 'BOOK_DEMO';
+    inquiryType: 'CONTACT' | 'BOOK_DEMO' | 'SUPPORT';
     fullName: string;
     email: string;
     industry?: string;
+    subject?: string;
+    message?: string;
     workflowGoals?: string;
     sourcePage?: string;
+    website?: string;
   }) {
-    return this.request<{ id: string; inquiryType: string; status: string; createdAt: string }>('/public/inquiries', {
+    return this.request<{ id: string; inquiryType: string; status: string; createdAt: string; message?: string }>('/public/inquiries', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

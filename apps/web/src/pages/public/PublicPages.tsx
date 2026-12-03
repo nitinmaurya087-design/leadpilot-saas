@@ -46,7 +46,7 @@ export function HomePage() {
                   to="/login"
                   className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-black hover:bg-[#E5E5E5] transition"
                 >
-                  Explore Northstar Demo Workspace <ArrowRight className="h-4 w-4" />
+                  Open Workspace Sign In <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   to="/signup"
@@ -72,8 +72,8 @@ export function HomePage() {
                   <p className="mt-1 text-xs text-[#A1A1A1]">Auditable AI orchestration</p>
                 </div>
                 <div>
-                  <p className="text-xl font-semibold text-white">Zero Keys</p>
-                  <p className="mt-1 text-xs text-[#A1A1A1]">Local-first demo adapters</p>
+                  <p className="text-xl font-semibold text-white">Tenant Safe</p>
+                  <p className="mt-1 text-xs text-[#A1A1A1]">Workspace-isolated storage</p>
                 </div>
               </div>
             </div>
@@ -212,8 +212,8 @@ export function HomePage() {
                   <p className="mt-2 text-xs text-[#A1A1A1]">Drafts personalized buyer/seller emails and detects opt-out intent automatically.</p>
                 </div>
                 <div className="rounded-2xl border border-[#2A2A2A] bg-[#181818] p-5">
-                  <p className="text-xs font-semibold text-white">Local-First Ollama AI</p>
-                  <p className="mt-2 text-xs text-[#A1A1A1]">Runs natively on local Ollama (qwen3.5:4b) with zero paid external LLM API keys.</p>
+                  <p className="text-xs font-semibold text-white">Modular AI Orchestration</p>
+                  <p className="mt-2 text-xs text-[#A1A1A1]">Configured Ollama/Qwen workflows with prompt-injection filtering, JSON validation, and trace logs.</p>
                 </div>
               </>
             )}
@@ -357,13 +357,13 @@ export function HomePage() {
               </Link>
             </Card>
 
-            <Card title="Transparent SaaS Plans (Self-Hosted Ready)" subtitle="Workspace quota tiers backed by PostgreSQL without paid subscription walls locally">
+            <Card title="Workspace Access &amp; Quota Architecture" subtitle="Open registration with PostgreSQL quota tiers — no online subscription billing active">
               <div className="space-y-2.5 text-xs">
                 {[
-                  ['Starter Workspace', '$0 (Self-Hosted)', '5 seats • 250 leads • Local Ollama AI + BYO Transports'],
-                  ['Starter', '$49 / mo (Config)', '10 seats • 2,500 leads • Buyer & Seller pipelines'],
-                  ['Professional', '$149 / mo (Config)', '25 seats • 15,000 leads • All 10 AI agents & workflows'],
-                  ['Business & Enterprise', '$349+ / Custom', 'Multi-workspace orgs • Export & retention controls'],
+                  ['Starter Workspace', 'Open Access', 'Core CRM, buyer/seller fields, discovery filters & Human Approval Gate'],
+                  ['Team Workspace', 'Configurable Quota', 'Expanded seat limits, dual pipelines, and multi-industry schema setup'],
+                  ['Organization Tier', 'Custom Setup', 'Multi-workspace organizations, Gmail OAuth / SMTP & export controls'],
+                  ['Self-Hosted / Guided', 'Direct Support', 'Request custom deployment guidance via our Contact team'],
                 ].map(([name, price, desc]) => (
                   <div key={name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2A2A2A] bg-[#111111] px-4 py-3">
                     <div>
@@ -375,7 +375,7 @@ export function HomePage() {
                 ))}
               </div>
               <Link to="/pricing" className="mt-5 inline-block text-xs font-semibold text-white underline underline-offset-4">
-                Compare Full Plan Quotas →
+                View Access &amp; Quota Details →
               </Link>
             </Card>
           </div>
@@ -388,9 +388,9 @@ export function HomePage() {
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {[
             ['Does LeadPilot ever auto-send emails or cold-call leads?', 'No. Every outbound email, SMS, WhatsApp message, and call requires explicit human approval tied to an immutable SHA-256 payload hash.'],
-            ['Can I run the entire platform locally without paid API keys?', 'Yes. Local Ollama (qwen3.5:4b) and PostgreSQL power AI generation, CRM workflows, and human approvals locally; optional SMTP, Gmail, WhatsApp, or Twilio credentials connect when ready to send live.'],
+            ['Are credit cards required or do integrations send automatically?', 'No online billing checkout is collected here. External transports such as Gmail OAuth, SMTP, Twilio, or WhatsApp stay disconnected until configured by an authorized workspace admin.'],
             ['Is Real Estate hardcoded?', 'No. Real Estate (Buyers, Sellers, Investors, Tenants, Commercial) is the flagship vertical, and the Industry Engine lets admins configure any B2B or B2C vertical.'],
-            ['What happens if external sending credentials are missing?', 'Human approvals remain enforced and unconfigured external transports return HTTP 428 Precondition Required rather than faking delivery.'],
+            ['What happens if external sending credentials are missing?', 'Human approvals remain enforced and unconfigured external transports return HTTP 428 Precondition Required rather than simulating fake delivery in production.'],
           ].map(([q, a]) => (
             <div key={q} className="rounded-2xl border border-[#2A2A2A] bg-[#181818] p-6">
               <h3 className="text-sm font-semibold text-white">{q}</h3>
@@ -401,17 +401,17 @@ export function HomePage() {
 
         <div className="mt-14 rounded-3xl border border-[#2A2A2A] bg-[#111111] p-8 sm:p-10 flex flex-wrap items-center justify-between gap-6">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white">Ready to inspect the live LeadPilot workspace?</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">Ready to launch your LeadPilot workspace?</h2>
             <p className="mt-1.5 text-sm text-[#A1A1A1]">
-              Sign in with one click to the pre-seeded Northstar Realty Demo and Apex Advisory Demo tenants.
+              Create an isolated multi-tenant organization in minutes or sign in to an existing workspace.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link to="/login" className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-[#E5E5E5] transition">
-              Open Demo Login
+            <Link to="/signup" className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-[#E5E5E5] transition">
+              Create Organization
             </Link>
-            <Link to="/signup" className="rounded-full border border-white/25 bg-black px-6 py-3 text-sm font-semibold text-white hover:border-white transition">
-              Sign Up
+            <Link to="/login" className="rounded-full border border-white/25 bg-black px-6 py-3 text-sm font-semibold text-white hover:border-white transition">
+              Sign In
             </Link>
           </div>
         </div>
@@ -528,30 +528,31 @@ const CATALOG_PAGES: Record<string, CatalogConfig> = {
   },
   integrations: {
     badge: 'PROVIDER ADAPTERS',
-    title: 'Honest Integration Status & Local Adapters',
+    title: 'Honest Integration Status & Workspace Adapters',
     subtitle: 'External integrations stay clearly marked Disconnected until real OAuth or provider credentials are verified.',
     highlights: [
-      { title: 'Active Local Stack', detail: 'Ollama LLM (qwen3.5:4b), PostgreSQL 16 storage, and encrypted workspace credential vaults.' },
-      { title: 'Live External Transports', detail: 'Custom SMTP, Gmail OAuth, Microsoft Graph, Meta WhatsApp Cloud API, and Twilio.' },
+      { title: 'Encrypted Credential Vault', detail: 'PostgreSQL storage with AES-256-GCM workspace encryption and explicit Gmail OAuth 2.0 callback state verification.' },
+      { title: 'External Messaging Transports', detail: 'Supports Gmail OAuth 2.0, Custom SMTP, Microsoft Graph, Meta WhatsApp Cloud API, and Twilio.' },
+      { title: 'AI Provider Connectors', detail: 'Supports configured Ollama Cloud / Qwen model endpoints with strict schema and trace logging.' },
     ],
   },
   pricing: {
-    badge: 'TRANSPARENT SAAS PLANS',
-    title: 'Billing-Ready Plans Without Paid Gateways Locally',
-    subtitle: 'Test Starter, Professional, Business, and Enterprise quota tiers locally with zero card collection.',
+    badge: 'ACCESS & QUOTA ARCHITECTURE',
+    title: 'Workspace Access & Configurable Quota Tiers',
+    subtitle: 'LeadPilot is currently open for workspace onboarding with zero online subscription billing or credit card required.',
     highlights: [
-      { title: 'Starter Workspace ($0 Self-Hosted)', detail: '5 seats, 250 leads, 5 campaigns, local Ollama AI + BYO transport credentials.' },
-      { title: 'Starter & Professional ($49–$149 Config)', detail: 'Multi-industry fields, 10 AI agents, visual workflows, full team RBAC.' },
-      { title: 'Business & Enterprise', detail: 'Multi-workspace orgs, export jobs, custom deployment & retention controls.' },
+      { title: 'Open Workspace Access', detail: 'Register an organization and configure your industry schema without entering payment details.' },
+      { title: 'Configurable PostgreSQL Quotas', detail: 'Multi-tenant seat, lead, campaign, and workflow quota enforcement modeled at the workspace level.' },
+      { title: 'Custom Setup & Deployment', detail: 'Need custom onboarding or enterprise setup? Reach our team anytime via the Contact page.' },
     ],
   },
   about: {
     badge: 'ABOUT LEADPILOT',
     title: 'Human-First AI for High-Trust Client Acquisition',
-    subtitle: 'Built on a simple conviction: AI should eliminate busywork, never human accountability.',
+    subtitle: 'Built on a simple conviction: AI should eliminate repetitive research and drafting, never human accountability.',
     highlights: [
-      { title: 'Transparent Engineering', detail: 'No fake metrics, no hidden auto-sends, no fabricated property valuations.' },
-      { title: 'Local-First Portability', detail: 'Runs on developer laptops without paid SaaS dependencies.' },
+      { title: 'Transparent Engineering', detail: 'No fabricated metrics, no hidden auto-sends, and full auditability on every approval payload.' },
+      { title: 'Tenant-Isolated Architecture', detail: 'Dedicated organization and workspace scoping across Web, API, PostgreSQL, and Mobile clients.' },
     ],
   },
   docs: {
@@ -566,10 +567,10 @@ const CATALOG_PAGES: Record<string, CatalogConfig> = {
   help: {
     badge: 'HELP CENTER',
     title: 'Guides, Role Permissions & Troubleshooting',
-    subtitle: 'Quick answers for setting up workspaces, reviewing approvals, and configuring local Ollama.',
+    subtitle: 'Quick answers for setting up workspaces, reviewing approvals, and configuring integrations.',
     highlights: [
       { title: 'Why was my approval invalidated?', detail: 'Editing an approved message body, subject, channel, or recipient changes its SHA-256 hash and requires re-approval.' },
-      { title: 'Why are emails marked SIMULATED?', detail: 'External providers are disabled in local demo mode; messages route to the demo outbox safely.' },
+      { title: 'Why does an integration return HTTP 428?', detail: 'Production transports remain safely blocked until valid Gmail OAuth, SMTP, Twilio, or WhatsApp workspace credentials are configured.' },
     ],
   },
   privacy: {
@@ -708,7 +709,7 @@ export function CatalogPage({ pageKey }: { pageKey: string }) {
           to={config.ctaTo ?? '/login'}
           className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-[#E5E5E5] transition"
         >
-          {config.ctaLabel ?? 'Launch Demo Workspace'}
+          {config.ctaLabel ?? 'Open Workspace Sign In'}
         </Link>
         <Link
           to="/signup"

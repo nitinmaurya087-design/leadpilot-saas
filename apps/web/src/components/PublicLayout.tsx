@@ -31,8 +31,8 @@ const FOOTER_GROUPS = [
       { to: '/solutions', label: 'All Solutions' },
       { to: '/industries', label: 'Multi-Industry Engine' },
       { to: '/real-estate', label: 'Real Estate Buyers & Sellers' },
-      { to: '/integrations', label: 'Integrations & Local Mode' },
-      { to: '/pricing', label: 'Plans & Demo Mode' },
+      { to: '/integrations', label: 'Integrations' },
+      { to: '/pricing', label: 'Access & Plans' },
     ],
   },
   {
@@ -41,8 +41,8 @@ const FOOTER_GROUPS = [
       { to: '/security', label: 'Security & Human Approval' },
       { to: '/docs', label: 'Documentation' },
       { to: '/help', label: 'Help Center' },
-      { to: '/privacy', label: 'Privacy Policy' },
-      { to: '/terms', label: 'Terms of Service' },
+      { to: '/privacy-policy', label: 'Privacy Policy' },
+      { to: '/terms', label: 'Terms and Conditions' },
       { to: '/cookies', label: 'Cookie Policy' },
     ],
   },
@@ -71,7 +71,7 @@ export function PublicLayout() {
       <div className="border-b border-[#292929] bg-[#111111] px-4 py-2 text-center text-[11px] tracking-wide text-[#A1A1A1]">
         <span className="inline-flex items-center gap-2">
           <ShieldCheck className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-          LeadPilot Local Demo Environment — Human Approval Gate enforced on all outbound communications.
+          LeadPilot Client Acquisition OS — Human Approval Gate enforced on all outbound communications.
         </span>
       </div>
 
@@ -158,7 +158,7 @@ export function PublicLayout() {
                 onClick={() => setMenuOpen(false)}
                 className="rounded-full border border-white/25 bg-black px-4 py-2.5 text-center text-sm font-medium text-white"
               >
-                Sign In / Demo Accounts
+                Sign In
               </Link>
               <Link
                 to="/signup"
@@ -211,8 +211,18 @@ export function PublicLayout() {
             ))}
           </div>
           <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#292929] pt-6 text-xs text-[#737373]">
-            <p>© 2026 LeadPilot. Multi-tenant client acquisition SaaS platform.</p>
-            <p>All demo workspaces and simulated events are explicitly labeled DEMO / SIMULATED.</p>
+            <p>© 2026 LeadPilot ([YOUR_COMPANY_OR_LEGAL_ENTITY_NAME]). Multi-tenant client acquisition SaaS platform.</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link to="/privacy-policy" className="hover:text-white transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/terms" className="hover:text-white transition-colors">
+                Terms &amp; Conditions
+              </Link>
+              <Link to="/contact" className="hover:text-white transition-colors">
+                Contact Support
+              </Link>
+            </div>
           </div>
         </div>
       </footer>

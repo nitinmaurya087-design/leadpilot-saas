@@ -7,6 +7,9 @@ import { AppShell } from './components/AppShell';
 import { SeoHead } from './components/SeoHead';
 import { LoadingState } from './components/ui';
 import { CatalogPage, HomePage } from './pages/public/PublicPages';
+import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage';
+import { TermsPage } from './pages/public/TermsPage';
+import { ContactPage } from './pages/public/ContactPage';
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage } from './pages/public/AuthPages';
 import { DashboardPage } from './pages/app/DashboardPage';
 import { DiscoveryPage, LeadDetailPage, LeadsPage } from './pages/app/LeadsPages';
@@ -61,12 +64,13 @@ export function AppRoutes() {
         <Route path="/integrations" element={<CatalogPage pageKey="integrations" />} />
         <Route path="/pricing" element={<CatalogPage pageKey="pricing" />} />
         <Route path="/about" element={<CatalogPage pageKey="about" />} />
-        <Route path="/contact" element={<CatalogPage pageKey="contact" />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/book-demo" element={<CatalogPage pageKey="book-demo" />} />
         <Route path="/help" element={<CatalogPage pageKey="help" />} />
         <Route path="/docs" element={<CatalogPage pageKey="docs" />} />
-        <Route path="/privacy" element={<CatalogPage pageKey="privacy" />} />
-        <Route path="/terms" element={<CatalogPage pageKey="terms" />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/cookies" element={<CatalogPage pageKey="cookies" />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />

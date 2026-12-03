@@ -1,9 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /app
 Disallow: /app/
 Disallow: /api/
 Disallow: /login
 Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 
-# Update the host URL below to match your production domain when deployed
-Sitemap: https://leadpilot.example/sitemap.xml
+Sitemap: https://leadpilot-web-lemon.vercel.app/sitemap.xml

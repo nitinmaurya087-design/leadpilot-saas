@@ -441,6 +441,46 @@ class AiOAuthAndPasswordResetTest {
             .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void publicContactInquiryValidatesSubjectMessageRejectsHoneypotAndPersists() throws Exception {
+        mockMvc.perform(post("/api/v1/public/inquiries")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "inquiryType", "CONTACT",
+                    "fullName", "Spam Bot",
+                    "email", "bot@example.com",
+                    "subject", "Hello",
+                    "message", "Spam payload",
+                    "website", "https://spam.invalid"
+                ))))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/public/inquiries")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "inquiryType", "CONTACT",
+                    "fullName", "Empty Message",
+                    "email", "empty@example.com",
+                    "subject", "Support question"
+                ))))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/public/inquiries")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                    "inquiryType", "CONTACT",
+                    "fullName", "Jordan Alvarez",
+                    "email", "jordan@brokerage.example",
+                    "subject", "Enterprise workspace setup",
+                    "message", "Interested in connecting our workspace Gmail OAuth.",
+                    "sourcePage", "/contact"
+                ))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.inquiryType").value("CONTACT"))
+            .andExpect(jsonPath("$.status").value("RECEIVED"))
+            .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
     private String extractQueryParam(String url, String key) {
         int q = url.indexOf('?');
         if (q < 0) return null;

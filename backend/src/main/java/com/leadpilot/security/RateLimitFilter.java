@@ -18,14 +18,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitFilter extends OncePerRequestFilter {
     private final int maxRequestsPerMinute;
     private final int maxAuthResetRequestsPerMinute;
+    private final int maxPublicInquiryRequestsPerMinute;
     private final ConcurrentHashMap<String, Deque<Long>> requestWindows = new ConcurrentHashMap<>();
 
     public RateLimitFilter(
         @Value("${leadpilot.security.rate-limit-per-minute:600}") int maxRequestsPerMinute,
-        @Value("${leadpilot.security.reset-rate-limit-per-minute:10}") int maxAuthResetRequestsPerMinute
+        @Value("${leadpilot.security.reset-rate-limit-per-minute:10}") int maxAuthResetRequestsPerMinute,
+        @Value("${leadpilot.security.inquiry-rate-limit-per-minute:8}") int maxPublicInquiryRequestsPerMinute
     ) {
         this.maxRequestsPerMinute = maxRequestsPerMinute;
         this.maxAuthResetRequestsPerMinute = maxAuthResetRequestsPerMinute;
+        this.maxPublicInquiryRequestsPerMinute = maxPublicInquiryRequestsPerMinute;
     }
 
     @Override
@@ -40,9 +43,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         String path = request.getRequestURI() != null ? request.getRequestURI() : "";
         boolean isResetRoute = path.endsWith("/auth/forgot-password") || path.endsWith("/auth/reset-password");
-        int limit = isResetRoute ? maxAuthResetRequestsPerMinute : maxRequestsPerMinute;
+        boolean isInquiryRoute = "POST".equalsIgnoreCase(request.getMethod()) && path.endsWith("/public/inquiries");
+        int limit = isResetRoute
+            ? maxAuthResetRequestsPerMinute
+            : (isInquiryRoute ? maxPublicInquiryRequestsPerMinute : maxRequestsPerMinute);
         String ip = request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
-        String clientKey = (isResetRoute ? "reset:" : "api:") + ip;
+        String prefix = isResetRoute ? "reset:" : (isInquiryRoute ? "inquiry:" : "api:");
+        String clientKey = prefix + ip;
         long now = System.currentTimeMillis();
         long cutoff = now - 60_000L;
 
