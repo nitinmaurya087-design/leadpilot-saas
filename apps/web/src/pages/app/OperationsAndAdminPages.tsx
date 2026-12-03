@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Bot, Download, Plug, ShieldAlert, Sliders, Users } from 'lucide-react';
 import type { AgentRun, UserRole, WorkspaceSummary } from '@leadpilot/shared-types';
@@ -105,6 +105,7 @@ export function AgentsPage() {
       qc.invalidateQueries({ queryKey: ['agent-runs'] });
       notify(`${res.agentType} completed via ${res.provider}`, 'success');
     },
+    onError: (err) => notify((err as Error).message, 'error'),
   });
 
   return (
@@ -131,9 +132,14 @@ export function AgentsPage() {
             <input id="ag-prompt" value={promptInput} onChange={(e) => setPromptInput(e.target.value)} className="w-full rounded-xl border border-[#292929] bg-[#111111] px-3 py-2 text-xs text-white" />
           </div>
           <Button onClick={() => runMut.mutate()} disabled={runMut.isPending}>
-            <Bot className="h-4 w-4" /> Execute Agent
+            <Bot className="h-4 w-4" /> {runMut.isPending ? 'Executing AI Agent...' : 'Execute Agent'}
           </Button>
         </div>
+        {runMut.error && (
+          <div role="alert" className="mt-3 rounded-xl border border-white/30 bg-[#111111] px-3 py-2 text-xs text-white">
+            {(runMut.error as Error).message}
+          </div>
+        )}
       </Card>
 
       <Card title="Agent Execution Traces">
@@ -323,23 +329,46 @@ export function TeamPage() {
 export function IntegrationsPage() {
   const { api, session, notify, hasPermission } = useAuth();
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [oauthPreview, setOauthPreview] = useState<{
     provider: string;
     providerCode?: string;
     displayName?: string;
     configured: boolean;
     enabled?: boolean;
+    oauthConfigured?: boolean;
     protocol: string;
     requiredEnvVars: string[];
+    missingEnvVars?: string[];
     scopes: string[];
     redirectPath: string;
+    redirectUri?: string;
     senderIdentity?: string | null;
+    connectedEmail?: string | null;
+    hasRefreshToken?: boolean;
     setupInstructions?: string;
     lastTestStatus?: string | null;
     lastTestMessage?: string | null;
   } | null>(null);
   const [senderIdentity, setSenderIdentity] = useState('');
   const [credFields, setCredFields] = useState<Record<string, string>>({});
+  const [oauthBanner, setOauthBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  React.useEffect(() => {
+    const provider = searchParams.get('provider');
+    const status = searchParams.get('status');
+    const message = searchParams.get('message');
+    const email = searchParams.get('email');
+    if (provider === 'gmail_oauth' && status) {
+      const text = status === 'connected'
+        ? (email ? `Gmail OAuth connected cleanly (${email}).` : (message || 'Gmail OAuth connected cleanly.'))
+        : (message || 'Gmail OAuth authorization did not complete.');
+      setOauthBanner({ tone: status === 'connected' ? 'success' : 'error', text });
+      notify(text, status === 'connected' ? 'success' : 'error');
+      qc.invalidateQueries({ queryKey: ['integrations'] });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, notify, qc]);
 
   const q = useQuery({
     queryKey: ['integrations', session?.activeWorkspace.id],
@@ -351,6 +380,38 @@ export function IntegrationsPage() {
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['integrations'] });
       notify(res.message, res.ok ? 'success' : 'error');
+    },
+    onError: (err) => notify((err as Error).message, 'error'),
+  });
+
+  const gmailAuthorizeMut = useMutation({
+    mutationFn: () => api.authorizeGmailOAuth(),
+    onSuccess: (res) => {
+      if (res.configured && res.authorizationUrl) {
+        window.location.href = res.authorizationUrl;
+        return;
+      }
+      const msg = res.message || 'Google OAuth server credentials are not configured yet.';
+      setOauthBanner({ tone: 'error', text: msg });
+      notify(msg, 'error');
+      void inspectOAuth('gmail_oauth');
+    },
+    onError: (err) => {
+      const msg = (err as Error).message;
+      setOauthBanner({ tone: 'error', text: msg });
+      notify(msg, 'error');
+    },
+  });
+
+  const gmailDisconnectMut = useMutation({
+    mutationFn: () => api.disconnectGmailOAuth(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['integrations'] });
+      setOauthBanner({ tone: 'success', text: 'Gmail OAuth disconnected cleanly.' });
+      notify('Gmail OAuth disconnected.', 'info');
+      if (oauthPreview?.providerCode === 'gmail_oauth') {
+        void inspectOAuth('gmail_oauth');
+      }
     },
     onError: (err) => notify((err as Error).message, 'error'),
   });
@@ -392,9 +453,16 @@ export function IntegrationsPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Integrations Center</h1>
         <p className="text-sm text-[#A1A1A1] mt-1">
-          Configure encrypted workspace credentials (AES-256-GCM) and test live provider connections. Unconfigured providers remain disabled with zero simulated sends.
+          Configure encrypted workspace credentials (AES-256-GCM), connect Gmail via Google OAuth 2.0, and test live provider connections. Unconfigured providers remain disabled with zero simulated sends.
         </p>
       </div>
+
+      {oauthBanner && (
+        <div role={oauthBanner.tone === 'error' ? 'alert' : 'status'} className="rounded-xl border border-white/30 bg-[#111111] px-4 py-3 text-xs text-white flex items-center justify-between gap-3">
+          <span>{oauthBanner.text}</span>
+          <button type="button" onClick={() => setOauthBanner(null)} className="text-[#A1A1A1] hover:text-white">Dismiss</button>
+        </div>
+      )}
 
       {oauthPreview && (
         <Card
@@ -430,7 +498,51 @@ export function IntegrationsPage() {
               Last test ({oauthPreview.lastTestStatus ?? 'UNKNOWN'}): {oauthPreview.lastTestMessage}
             </p>
           )}
-          {hasPermission('INTEGRATIONS_MANAGE') && oauthPreview.providerCode && oauthPreview.providerCode !== 'ollama_ai' && (
+          {hasPermission('INTEGRATIONS_MANAGE') && oauthPreview.providerCode === 'gmail_oauth' && (
+            <div className="mt-4 border-t border-[#292929] pt-4 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-white">Google OAuth 2.0 Authorization</p>
+                  <p className="text-[#A1A1A1]">
+                    {oauthPreview.connectedEmail
+                      ? `Connected account: ${oauthPreview.connectedEmail}${oauthPreview.hasRefreshToken ? ' (offline refresh enabled)' : ''}`
+                      : 'Authorize your Gmail account so LeadPilot can send explicitly approved emails.'}
+                  </p>
+                  {oauthPreview.redirectUri && (
+                    <p className="text-[11px] font-mono text-[#737373] mt-1">Callback URI: {oauthPreview.redirectUri}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={gmailAuthorizeMut.isPending}
+                    onClick={() => gmailAuthorizeMut.mutate()}
+                  >
+                    {gmailAuthorizeMut.isPending ? 'Connecting...' : (oauthPreview.configured ? 'Reconnect Gmail' : 'Connect Gmail')}
+                  </Button>
+                  {oauthPreview.configured && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      disabled={gmailDisconnectMut.isPending}
+                      onClick={() => gmailDisconnectMut.mutate()}
+                    >
+                      {gmailDisconnectMut.isPending ? 'Disconnecting...' : 'Disconnect Gmail'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {oauthPreview.oauthConfigured === false && (
+                <div className="rounded-xl border border-white/25 bg-[#111111] p-3 text-[#D4D4D4]">
+                  Missing server OAuth environment variables: <span className="font-mono text-white">{(oauthPreview.missingEnvVars ?? oauthPreview.requiredEnvVars).join(', ')}</span>. Register the callback URI above in Google Cloud Console first.
+                </div>
+              )}
+            </div>
+          )}
+
+          {hasPermission('INTEGRATIONS_MANAGE') && oauthPreview.providerCode && oauthPreview.providerCode !== 'ollama_ai' && oauthPreview.providerCode !== 'gmail_oauth' && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -490,6 +602,17 @@ export function IntegrationsPage() {
             <p className="mt-2 text-xs text-[#A1A1A1]">{item.healthMessage}</p>
             <p className="mt-2 text-[11px] font-mono text-[#737373]">Adapter: {item.adapterClass ?? 'ConfiguredAdapter'}</p>
             <div className="mt-3 pt-3 border-t border-[#292929] flex flex-wrap gap-2">
+              {hasPermission('INTEGRATIONS_MANAGE') && item.providerCode === 'gmail_oauth' && (
+                item.status === 'CONNECTED' ? (
+                  <Button size="sm" variant="danger" disabled={gmailDisconnectMut.isPending} onClick={() => gmailDisconnectMut.mutate()}>
+                    Disconnect Gmail
+                  </Button>
+                ) : (
+                  <Button size="sm" disabled={gmailAuthorizeMut.isPending} onClick={() => gmailAuthorizeMut.mutate()}>
+                    {gmailAuthorizeMut.isPending ? 'Connecting...' : 'Connect Gmail'}
+                  </Button>
+                )
+              )}
               <Button size="sm" variant="secondary" onClick={() => inspectOAuth(item.providerCode)}>
                 OAuth Config
               </Button>
@@ -743,7 +866,7 @@ export function SettingsPage() {
             <div className="flex justify-between"><dt className="text-[#A1A1A1]">Signed-in Email</dt><dd className="text-white">{session?.user.email}</dd></div>
             <div className="flex justify-between"><dt className="text-[#A1A1A1]">Role</dt><dd className="text-white font-semibold">{session?.activeWorkspace.role}</dd></div>
             <div className="flex justify-between"><dt className="text-[#A1A1A1]">Human Approval Policy</dt><dd className="text-white">Mandatory on all outbound channels</dd></div>
-            <div className="flex justify-between"><dt className="text-[#A1A1A1]">External Providers</dt><dd className="text-[#D4D4D4]">Disabled (Local Demo Mode)</dd></div>
+            <div className="flex justify-between"><dt className="text-[#A1A1A1]">External Providers</dt><dd className="text-[#D4D4D4]">{session?.demoMode ? 'Disabled (Local Demo Mode)' : 'Approval-Gated (Connected Apps)'}</dd></div>
           </dl>
           <form
             onSubmit={(e) => {

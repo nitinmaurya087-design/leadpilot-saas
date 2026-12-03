@@ -69,6 +69,8 @@ public class SecurityConfig {
                     "/api/v1/auth/signup",
                     "/api/v1/auth/refresh",
                     "/api/v1/auth/forgot-password",
+                    "/api/v1/auth/reset-password",
+                    "/api/v1/integrations/gmail_oauth/callback",
                     "/api/v1/webhooks/**",
                     "/actuator/health",
                     "/actuator/health/**"

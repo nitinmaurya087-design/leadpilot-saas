@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Map;
 
 @Service
@@ -69,5 +70,20 @@ public class CredentialCryptoService {
         } catch (Exception e) {
             throw new IllegalStateException("Credential decryption failed", e);
         }
+    }
+
+    public static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest((input != null ? input : "").getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 hashing unavailable", e);
+        }
+    }
+
+    public static String generateRandomToken(int byteLength) {
+        byte[] bytes = new byte[Math.max(16, byteLength)];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

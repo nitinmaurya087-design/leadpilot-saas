@@ -615,6 +615,16 @@ export function LeadDetailPage() {
     onError: (err) => notify((err as Error).message, 'error'),
   });
 
+  const insightsMut = useMutation({
+    mutationFn: () => api.generateLeadInsights(id!),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['lead-detail', session?.activeWorkspace.id, id] });
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      notify(`${res.nextBestAction || res.summary} (${res.provider}, ${res.tokensUsed} tokens)`, 'success');
+    },
+    onError: (err) => notify((err as Error).message, 'error'),
+  });
+
   if (detailQ.isLoading) return <LoadingState label="Loading lead profile..." />;
   if (detailQ.error) return <ErrorState message={(detailQ.error as Error).message} onRetry={() => detailQ.refetch()} />;
 
@@ -666,23 +676,17 @@ export function LeadDetailPage() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={async () => {
-              try {
-                const res = await api.generateLeadInsights(lead.id);
-                qc.invalidateQueries({ queryKey: ['lead', id] });
-                qc.invalidateQueries({ queryKey: ['leads'] });
-                notify(
-                  `${res.nextBestAction || res.summary} (${res.provider}, ${res.tokensUsed} tokens)`,
-                  'success'
-                );
-              } catch (err) {
-                notify((err as Error).message, 'error');
-              }
-            }}
+            disabled={insightsMut.isPending}
+            onClick={() => insightsMut.mutate()}
           >
-            <Sparkles className="h-3.5 w-3.5" /> Refresh AI Insights
+            <Sparkles className="h-3.5 w-3.5" /> {insightsMut.isPending ? 'Refreshing AI...' : 'Refresh AI Insights'}
           </Button>
         </div>
+        {insightsMut.error && (
+          <div role="alert" className="mt-3 rounded-xl border border-white/30 bg-[#111111] px-3 py-2 text-xs text-white">
+            {(insightsMut.error as Error).message}
+          </div>
+        )}
       </Card>
 
       {followUpOpen && (

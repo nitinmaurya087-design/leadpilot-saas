@@ -37,6 +37,16 @@ services:
         generateValue: true
       - key: LEADPILOT_CORS_ORIGINS
         sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: GOOGLE_OAUTH_SCOPES
+        value: "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email"
       - key: OLLAMA_ENABLED
         value: "true"
       - key: OLLAMA_BASE_URL

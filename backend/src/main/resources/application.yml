@@ -34,6 +34,7 @@ spring:
 leadpilot:
   demo-mode: ${LEADPILOT_DEMO_MODE:true}
   allow-external-outbound: ${LEADPILOT_ALLOW_EXTERNAL_OUTBOUND:false}
+  frontend-url: ${FRONTEND_BASE_URL:http://localhost:5173}
   jwt-secret: ${LEADPILOT_JWT_SECRET:local-dev-only-jwt-signing-key-change-for-production-256bit}
   encryption-key: ${LEADPILOT_ENCRYPTION_KEY:local-dev-only-aes-key-32-chars-min}
   cors:
@@ -51,6 +52,10 @@ leadpilot:
     apollo-api-key: ${APOLLO_API_KEY:}
   providers:
     gmail-enabled: ${GMAIL_ENABLED:false}
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+    google-redirect-uri: ${GOOGLE_REDIRECT_URI:}
+    google-oauth-scopes: ${GOOGLE_OAUTH_SCOPES:https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email}
     microsoft-graph-enabled: ${MICROSOFT_GRAPH_ENABLED:false}
     smtp-enabled: ${SMTP_ENABLED:false}
     smtp-host: ${SMTP_HOST:}

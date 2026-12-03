@@ -581,9 +581,16 @@ export class LeadPilotApiClient {
   }
 
   forgotPassword(email: string) {
-    return this.request<{ accepted: boolean; simulated: boolean; message: string }>('/auth/forgot-password', {
+    return this.request<{ accepted: boolean; simulated?: boolean; message: string }>('/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
+    });
+  }
+
+  resetPassword(token: string, newPassword: string) {
+    return this.request<{ reset: boolean; message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
     });
   }
 
@@ -740,15 +747,37 @@ export class LeadPilotApiClient {
       displayName?: string;
       configured: boolean;
       enabled?: boolean;
+      oauthConfigured?: boolean;
       protocol: string;
       requiredEnvVars: string[];
+      missingEnvVars?: string[];
       scopes: string[];
       redirectPath: string;
+      redirectUri?: string;
       senderIdentity?: string | null;
+      connectedEmail?: string | null;
+      hasRefreshToken?: boolean;
       setupInstructions?: string;
       lastTestStatus?: string | null;
       lastTestMessage?: string | null;
     }>(`/integrations/${providerCode}/oauth-config`);
+  }
+
+  authorizeGmailOAuth() {
+    return this.request<{
+      configured: boolean;
+      authorizationUrl?: string;
+      redirectUri?: string;
+      scopes?: string[];
+      missingEnvVars?: string[];
+      message?: string;
+    }>('/integrations/gmail_oauth/authorize');
+  }
+
+  disconnectGmailOAuth() {
+    return this.request<{ disconnected: boolean; providerCode: string; status: string }>('/integrations/gmail_oauth/disconnect', {
+      method: 'POST',
+    });
   }
 
   saveIntegrationConfig(providerCode: string, payload: { enabled: boolean; senderIdentity?: string; credentials: Record<string, string> }) {

@@ -2,6 +2,8 @@ package com.leadpilot.adapter;
 
 import com.leadpilot.domain.WorkspaceProviderConfigEntity;
 import com.leadpilot.repository.WorkspaceProviderConfigRepository;
+import com.leadpilot.service.CredentialCryptoService;
+import com.leadpilot.service.GoogleOAuthService;
 import com.leadpilot.service.OllamaAiService;
 import com.leadpilot.service.RealChannelTransports;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +35,8 @@ public interface OutboundChannelAdapters {
         private final boolean whatsappEnabled;
         private final RealChannelTransports transports;
         private final OllamaAiService ollamaAiService;
+        private final GoogleOAuthService googleOAuthService;
+        private final CredentialCryptoService cryptoService;
         private final WorkspaceProviderConfigRepository configRepository;
         private final String placesKey;
         private final String apolloKey;
@@ -48,6 +52,8 @@ public interface OutboundChannelAdapters {
             @Value("${leadpilot.discovery.apollo-api-key:}") String apolloKey,
             RealChannelTransports transports,
             OllamaAiService ollamaAiService,
+            GoogleOAuthService googleOAuthService,
+            CredentialCryptoService cryptoService,
             WorkspaceProviderConfigRepository configRepository
         ) {
             this.gmailEnabled = gmailEnabled;
@@ -60,6 +66,8 @@ public interface OutboundChannelAdapters {
             this.apolloKey = apolloKey == null ? "" : apolloKey;
             this.transports = transports;
             this.ollamaAiService = ollamaAiService;
+            this.googleOAuthService = googleOAuthService;
+            this.cryptoService = cryptoService;
             this.configRepository = configRepository;
         }
 
@@ -71,9 +79,9 @@ public interface OutboundChannelAdapters {
                 new ChannelCapability("smtp", "EMAIL", "SMTP Relay", "SMTP / STARTTLS",
                     List.of("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"), List.of("smtp.send"), "/api/v1/integrations/smtp/config",
                     "SmtpEmailTransport", "Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM (stored AES-256-GCM encrypted per workspace)."),
-                new ChannelCapability("gmail_oauth", "EMAIL", "Gmail API (OAuth 2.0)", "OAuth 2.0 Bearer",
-                    List.of("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "accessToken"), List.of("https://www.googleapis.com/auth/gmail.send"), "/api/v1/integrations/gmail_oauth/config",
-                    "GmailOAuthTransport", "Supply Google OAuth access token or Client ID & Secret with gmail.send scope."),
+                new ChannelCapability("gmail_oauth", "EMAIL", "Gmail API (OAuth 2.0)", "OAuth 2.0 Authorization Code",
+                    List.of("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"), googleOAuthService.getScopeList(), "/api/v1/integrations/gmail_oauth/callback",
+                    "GmailOAuthTransport", "Connect your Google account via OAuth 2.0 (requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI on server)."),
                 new ChannelCapability("ms_graph", "EMAIL", "Microsoft Graph Mail", "OAuth 2.0 MSAL",
                     List.of("MS_TENANT_ID", "MS_CLIENT_ID", "accessToken"), List.of("Mail.Send"), "/api/v1/integrations/ms_graph/config",
                     "MsGraphMailTransport", "Register Azure AD App with Mail.Send permission and configure Bearer token."),
@@ -102,7 +110,9 @@ public interface OutboundChannelAdapters {
                 WorkspaceProviderConfigEntity cfg = saved.get(cap.providerCode());
                 boolean configured = switch (cap.providerCode()) {
                     case "ollama_ai" -> ollama.reachable();
-                    case "smtp", "gmail_oauth", "ms_graph" -> (cfg != null && cfg.isEnabled()) || transports.isEmailConfigured(workspaceId);
+                    case "smtp" -> (cfg != null && cfg.isEnabled()) || transports.isEmailConfigured(workspaceId);
+                    case "gmail_oauth" -> isVaultTokenConfigured(cfg);
+                    case "ms_graph" -> (cfg != null && cfg.isEnabled());
                     case "whatsapp_biz" -> transports.isWhatsAppConfigured(workspaceId);
                     case "twilio" -> transports.isTelephonyConfigured(workspaceId);
                     case "google_places" -> (cfg != null && cfg.isEnabled()) || !placesKey.isBlank();
@@ -142,7 +152,13 @@ public interface OutboundChannelAdapters {
                 .findFirst()
                 .orElse(new ChannelCapability(providerCode, "UNKNOWN", providerCode, "API Key / Credentials", List.of(), List.of(), "/api/v1/integrations/" + providerCode + "/config", "RealChannelTransports", "Configure credentials for " + providerCode));
 
-            boolean configured = cfg != null && cfg.isEnabled();
+            boolean configured = "gmail_oauth".equalsIgnoreCase(cap.providerCode())
+                ? isVaultTokenConfigured(cfg)
+                : (cfg != null && cfg.isEnabled());
+            boolean hasRefreshToken = false;
+            if (cfg != null && cfg.getEncryptedConfig() != null && !cfg.getEncryptedConfig().isBlank()) {
+                hasRefreshToken = !cryptoService.decryptMap(cfg.getEncryptedConfig()).getOrDefault("refreshToken", "").isBlank();
+            }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("provider", cap.displayName());
             out.put("providerCode", cap.providerCode());
@@ -154,11 +170,28 @@ public interface OutboundChannelAdapters {
             out.put("scopes", cap.scopes());
             out.put("redirectPath", cap.redirectPath());
             out.put("senderIdentity", cfg != null ? cfg.getSenderIdentity() : null);
-            out.put("authorizationFlow", "CREDENTIAL_VAULT_AES256");
+            if ("gmail_oauth".equalsIgnoreCase(cap.providerCode())) {
+                out.put("authorizationFlow", "GOOGLE_OAUTH2_AUTHORIZATION_CODE");
+                out.put("oauthConfigured", googleOAuthService.isOAuthClientConfigured());
+                out.put("redirectUri", googleOAuthService.getConfiguredRedirectUri());
+                out.put("missingEnvVars", googleOAuthService.missingOAuthEnvVars());
+                out.put("connectedEmail", cfg != null ? cfg.getSenderIdentity() : null);
+                out.put("hasRefreshToken", hasRefreshToken);
+            } else {
+                out.put("authorizationFlow", "CREDENTIAL_VAULT_AES256");
+            }
             out.put("setupInstructions", cap.oauthOrSetupHint());
             out.put("lastTestStatus", cfg != null ? cfg.getLastTestStatus() : null);
             out.put("lastTestMessage", cfg != null ? cfg.getLastTestMessage() : null);
             return out;
+        }
+
+        private boolean isVaultTokenConfigured(WorkspaceProviderConfigEntity cfg) {
+            if (cfg == null || !cfg.isEnabled() || cfg.getEncryptedConfig() == null || cfg.getEncryptedConfig().isBlank()) {
+                return false;
+            }
+            Map<String, String> map = cryptoService.decryptMap(cfg.getEncryptedConfig());
+            return !map.getOrDefault("accessToken", "").isBlank() || !map.getOrDefault("refreshToken", "").isBlank();
         }
     }
 }

@@ -27,6 +27,7 @@ public class RealChannelTransports {
 
     private final WorkspaceProviderConfigRepository configRepository;
     private final CredentialCryptoService cryptoService;
+    private final GoogleOAuthService googleOAuthService;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -40,10 +41,12 @@ public class RealChannelTransports {
     private final String envTwilioFrom;
     private final String envWaPhoneId;
     private final String envWaToken;
+    private final String gmailSendUrl;
 
     public RealChannelTransports(
         WorkspaceProviderConfigRepository configRepository,
         CredentialCryptoService cryptoService,
+        GoogleOAuthService googleOAuthService,
         ObjectMapper objectMapper,
         @Value("${leadpilot.providers.smtp-host:}") String envSmtpHost,
         @Value("${leadpilot.providers.smtp-port:587}") int envSmtpPort,
@@ -54,10 +57,12 @@ public class RealChannelTransports {
         @Value("${leadpilot.providers.twilio-auth-token:}") String envTwilioToken,
         @Value("${leadpilot.providers.twilio-from-number:}") String envTwilioFrom,
         @Value("${leadpilot.providers.whatsapp-phone-number-id:}") String envWaPhoneId,
-        @Value("${leadpilot.providers.whatsapp-access-token:}") String envWaToken
+        @Value("${leadpilot.providers.whatsapp-access-token:}") String envWaToken,
+        @Value("${leadpilot.providers.gmail-send-url:https://gmail.googleapis.com/gmail/v1/users/me/messages/send}") String gmailSendUrl
     ) {
         this.configRepository = configRepository;
         this.cryptoService = cryptoService;
+        this.googleOAuthService = googleOAuthService;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
         this.envSmtpHost = safe(envSmtpHost);
@@ -70,11 +75,14 @@ public class RealChannelTransports {
         this.envTwilioFrom = safe(envTwilioFrom);
         this.envWaPhoneId = safe(envWaPhoneId);
         this.envWaToken = safe(envWaToken);
+        this.gmailSendUrl = safe(gmailSendUrl);
     }
 
     public boolean isEmailConfigured(UUID workspaceId) {
+        Map<String, String> gmail = resolveConfigMap(workspaceId, "gmail_oauth");
         return !resolveSmtpConfig(workspaceId).isEmpty()
-            || !resolveConfigMap(workspaceId, "gmail_oauth").getOrDefault("accessToken", "").isBlank()
+            || !gmail.getOrDefault("accessToken", "").isBlank()
+            || !gmail.getOrDefault("refreshToken", "").isBlank()
             || !resolveConfigMap(workspaceId, "ms_graph").getOrDefault("accessToken", "").isBlank();
     }
 
@@ -101,6 +109,7 @@ public class RealChannelTransports {
     public Map<String, Object> testProviderConnection(UUID workspaceId, String providerCode) {
         return switch (providerCode) {
             case "smtp" -> testSmtp(workspaceId);
+            case "gmail_oauth" -> testGmail(workspaceId);
             case "whatsapp_biz" -> testWhatsApp(workspaceId);
             case "twilio" -> testTwilio(workspaceId);
             default -> Map.of(
@@ -147,9 +156,9 @@ public class RealChannelTransports {
             }
         }
 
-        Map<String, String> gmail = resolveConfigMap(workspaceId, "gmail_oauth");
+        Map<String, String> gmail = googleOAuthService.resolveUsableCredentials(workspaceId, false);
         if (!gmail.getOrDefault("accessToken", "").isBlank()) {
-            return dispatchGmail(gmail, to, subject, body);
+            return dispatchGmail(workspaceId, gmail, to, subject, body);
         }
 
         Map<String, String> msGraph = resolveConfigMap(workspaceId, "ms_graph");
@@ -163,26 +172,59 @@ public class RealChannelTransports {
         );
     }
 
-    private ProviderAdapters.DispatchResult dispatchGmail(Map<String, String> cfg, String to, String subject, String body) {
+    private ProviderAdapters.DispatchResult dispatchGmail(UUID workspaceId, Map<String, String> cfg, String to, String subject, String body) {
         try {
-            String from = cfg.getOrDefault("senderEmail", "me");
+            String from = cfg.getOrDefault("senderEmail", cfg.getOrDefault("connectedEmail", "me"));
             String rawEmail = "From: " + from + "\r\nTo: " + to + "\r\nSubject: " + (subject != null ? subject : "") + "\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + body;
             String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(rawEmail.getBytes(StandardCharsets.UTF_8));
-            HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create("https://gmail.googleapis.com/gmail/v1/users/me/messages/send"))
-                .header("Authorization", "Bearer " + cfg.get("accessToken"))
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(15))
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(Map.of("raw", encoded))))
-                .build();
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            String accessToken = cfg.getOrDefault("accessToken", "");
+            HttpResponse<String> resp = postGmailSend(accessToken, encoded);
+            if (resp.statusCode() == 401 && !cfg.getOrDefault("refreshToken", "").isBlank()) {
+                Map<String, String> refreshed = googleOAuthService.resolveUsableCredentials(workspaceId, true);
+                accessToken = refreshed.getOrDefault("accessToken", accessToken);
+                resp = postGmailSend(accessToken, encoded);
+            }
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 return new ProviderAdapters.DispatchResult(false, false, "GmailOAuthTransport", null, "Gmail API HTTP " + resp.statusCode() + ": " + resp.body());
             }
             JsonNode root = objectMapper.readTree(resp.body());
-            return new ProviderAdapters.DispatchResult(false, true, "GmailOAuthTransport", root.path("id").asText("gmail-sent"), "Delivered via Gmail OAuth API.");
+            return new ProviderAdapters.DispatchResult(false, true, "GmailOAuthTransport", root.path("id").asText("gmail-sent"), "Delivered via Gmail OAuth API (" + from + ").");
         } catch (Exception ex) {
             return new ProviderAdapters.DispatchResult(false, false, "GmailOAuthTransport", null, "Gmail API error: " + ex.getMessage());
+        }
+    }
+
+    private HttpResponse<String> postGmailSend(String accessToken, String rawEncoded) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+            .uri(URI.create(gmailSendUrl))
+            .header("Authorization", "Bearer " + accessToken)
+            .header("Content-Type", "application/json")
+            .timeout(Duration.ofSeconds(15))
+            .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(Map.of("raw", rawEncoded))))
+            .build();
+        return httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private Map<String, Object> testGmail(UUID workspaceId) {
+        try {
+            Map<String, String> gmail = googleOAuthService.resolveUsableCredentials(workspaceId, false);
+            String token = gmail.getOrDefault("accessToken", "");
+            if (token.isBlank()) {
+                return Map.of("ok", false, "providerCode", "gmail_oauth", "message", "Gmail is not connected yet. Use Connect Gmail (Google OAuth) to authorize access.");
+            }
+            String email = googleOAuthService.fetchConnectedEmail(token);
+            if (email.isBlank() && !gmail.getOrDefault("refreshToken", "").isBlank()) {
+                Map<String, String> refreshed = googleOAuthService.resolveUsableCredentials(workspaceId, true);
+                email = googleOAuthService.fetchConnectedEmail(refreshed.getOrDefault("accessToken", ""));
+            }
+            String fallbackEmail = gmail.getOrDefault("connectedEmail", gmail.getOrDefault("senderEmail", ""));
+            String resolvedEmail = !email.isBlank() ? email : fallbackEmail;
+            if (!resolvedEmail.isBlank()) {
+                return Map.of("ok", true, "providerCode", "gmail_oauth", "connectedEmail", resolvedEmail, "message", "Connected to Gmail account " + resolvedEmail + ".");
+            }
+            return Map.of("ok", false, "providerCode", "gmail_oauth", "message", "Stored Gmail OAuth token could not be verified (expired or revoked). Reconnect Google account.");
+        } catch (Exception ex) {
+            return Map.of("ok", false, "providerCode", "gmail_oauth", "message", ex.getMessage());
         }
     }
 

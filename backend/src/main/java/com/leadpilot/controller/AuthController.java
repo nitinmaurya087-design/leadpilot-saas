@@ -5,7 +5,10 @@ import com.leadpilot.repository.*;
 import com.leadpilot.security.JwtService;
 import com.leadpilot.security.TenantContext;
 import com.leadpilot.service.AuditService;
+import com.leadpilot.service.CredentialCryptoService;
 import com.leadpilot.service.DtoMapper;
+import com.leadpilot.service.TransactionalMailService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -17,8 +20,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -35,11 +36,14 @@ public class AuthController {
     private final PipelineRepository pipelineRepository;
     private final PipelineStageRepository stageRepository;
     private final IntegrationConnectionRepository integrationRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final DtoMapper dtoMapper;
     private final AuditService auditService;
+    private final TransactionalMailService transactionalMailService;
     private final boolean demoMode;
+    private final String frontendUrl;
 
     public AuthController(
         UserRepository userRepository,
@@ -51,11 +55,14 @@ public class AuthController {
         PipelineRepository pipelineRepository,
         PipelineStageRepository stageRepository,
         IntegrationConnectionRepository integrationRepository,
+        PasswordResetTokenRepository resetTokenRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
         DtoMapper dtoMapper,
         AuditService auditService,
-        @Value("${leadpilot.demo-mode:true}") boolean demoMode
+        TransactionalMailService transactionalMailService,
+        @Value("${leadpilot.demo-mode:true}") boolean demoMode,
+        @Value("${leadpilot.frontend-url:http://localhost:5173}") String frontendUrl
     ) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
@@ -66,11 +73,14 @@ public class AuthController {
         this.pipelineRepository = pipelineRepository;
         this.stageRepository = stageRepository;
         this.integrationRepository = integrationRepository;
+        this.resetTokenRepository = resetTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.dtoMapper = dtoMapper;
         this.auditService = auditService;
+        this.transactionalMailService = transactionalMailService;
         this.demoMode = demoMode;
+        this.frontendUrl = frontendUrl != null ? frontendUrl.trim().replaceAll("/+$", "") : "http://localhost:5173";
     }
 
     public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
@@ -84,6 +94,10 @@ public class AuthController {
     public record SwitchWorkspaceRequest(UUID workspaceId) {}
     public record RefreshRequest(@NotBlank String refreshToken) {}
     public record ForgotPasswordRequest(@Email @NotBlank String email) {}
+    public record ResetPasswordRequest(
+        @NotBlank(message = "Reset token is required") String token,
+        @NotBlank @Size(min = 8, message = "Password must be at least 8 characters") String newPassword
+    ) {}
     public record UpdateProfileRequest(
         @NotBlank String fullName,
         String title,
@@ -225,11 +239,90 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public Map<String, Object> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+    @Transactional
+    public Map<String, Object> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req, HttpServletRequest httpReq) {
+        if (!transactionalMailService.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, transactionalMailService.missingConfigurationMessage());
+        }
+
+        Optional<UserEntity> userOpt = userRepository.findByEmailIgnoreCase(req.email().trim());
+        if (userOpt.isPresent() && userOpt.get().isActive()) {
+            UserEntity user = userOpt.get();
+            Instant now = Instant.now();
+            List<PasswordResetTokenEntity> activeTokens = resetTokenRepository.findByUserIdAndUsedAtIsNull(user.getId());
+            for (PasswordResetTokenEntity existing : activeTokens) {
+                existing.setUsedAt(now);
+                resetTokenRepository.save(existing);
+            }
+
+            String rawToken = CredentialCryptoService.generateRandomToken(32);
+            PasswordResetTokenEntity resetEntity = new PasswordResetTokenEntity();
+            resetEntity.setUserId(user.getId());
+            resetEntity.setTokenHash(sha256(rawToken));
+            resetEntity.setExpiresAt(now.plus(20, ChronoUnit.MINUTES));
+            resetEntity.setRequestedIp(httpReq.getRemoteAddr());
+            resetTokenRepository.save(resetEntity);
+
+            String resetUrl = frontendUrl + "/reset-password?token=" + rawToken;
+            try {
+                transactionalMailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), resetUrl);
+            } catch (Exception ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to deliver password reset email: " + ex.getMessage());
+            }
+
+            List<WorkspaceMemberEntity> memberships = memberRepository.findByUserIdAndStatus(user.getId(), "ACTIVE");
+            if (!memberships.isEmpty()) {
+                auditService.record(memberships.getFirst().getWorkspaceId(), user.getId(), user.getEmail(), "PASSWORD_RESET_REQUESTED", "USER", user.getId().toString());
+            }
+        }
+
         return Map.of(
             "accepted", true,
-            "simulated", true,
-            "message", "Simulated password reset recorded in local audit flow (zero external email sent in demo mode)."
+            "simulated", false,
+            "message", "If an account exists for that email address, password reset instructions have been sent."
+        );
+    }
+
+    @PostMapping("/reset-password")
+    @Transactional
+    public Map<String, Object> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        validateStrongPassword(req.newPassword());
+        PasswordResetTokenEntity tokenEntity = resetTokenRepository
+            .findByTokenHashAndUsedAtIsNull(sha256(req.token().trim()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password reset link is invalid or has already been used."));
+
+        if (Instant.now().isAfter(tokenEntity.getExpiresAt())) {
+            tokenEntity.setUsedAt(Instant.now());
+            resetTokenRepository.save(tokenEntity);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password reset link has expired. Request a new one.");
+        }
+
+        UserEntity user = userRepository.findById(tokenEntity.getUserId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account unavailable for password reset."));
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is deactivated.");
+        }
+
+        Instant now = Instant.now();
+        tokenEntity.setUsedAt(now);
+        resetTokenRepository.save(tokenEntity);
+
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        userRepository.save(user);
+
+        for (UserSessionEntity session : sessionRepository.findByUserIdAndRevokedFalse(user.getId())) {
+            session.setRevoked(true);
+            sessionRepository.save(session);
+        }
+
+        List<WorkspaceMemberEntity> memberships = memberRepository.findByUserIdAndStatus(user.getId(), "ACTIVE");
+        if (!memberships.isEmpty()) {
+            auditService.record(memberships.getFirst().getWorkspaceId(), user.getId(), user.getEmail(), "PASSWORD_RESET_COMPLETED", "USER", user.getId().toString());
+        }
+
+        return Map.of(
+            "reset", true,
+            "message", "Password updated cleanly. All previous sessions have been signed out; please log in."
         );
     }
 
@@ -433,12 +526,18 @@ public class AuthController {
         return (parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1)).toUpperCase();
     }
 
-    private String sha256(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(md.digest(input.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            return input;
+    private void validateStrongPassword(String password) {
+        boolean hasLetter = password.chars().anyMatch(Character::isLetter);
+        boolean hasDigit = password.chars().anyMatch(Character::isDigit);
+        if (password.length() < 8 || !hasLetter || !hasDigit) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Password must be at least 8 characters and include at least one letter and one number."
+            );
         }
+    }
+
+    private String sha256(String input) {
+        return CredentialCryptoService.sha256Hex(input);
     }
 }

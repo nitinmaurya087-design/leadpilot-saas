@@ -158,7 +158,7 @@ export function AppShell() {
           </select>
           <div className="mt-2.5 flex items-center justify-between text-[11px]">
             <Badge tone="neutral">{activeWorkspace.role}</Badge>
-            <Badge tone="cyan">DEMO</Badge>
+            <Badge tone="cyan">{session.demoMode ? 'DEMO' : 'LIVE'}</Badge>
           </div>
         </div>
 
@@ -232,7 +232,9 @@ export function AppShell() {
                 <Menu className="h-4 w-4" />
               </button>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="warning">LOCAL DEMO MODE — EXTERNAL SEND DISABLED</Badge>
+                <Badge tone={session.demoMode ? 'warning' : 'success'}>
+                  {session.demoMode ? 'LOCAL DEMO MODE — EXTERNAL SEND DISABLED' : 'PRODUCTION MODE — APPROVAL GATE ENFORCED'}
+                </Badge>
                 {activeWorkspace.emergencyKillSwitch && (
                   <Badge tone="primary">EMERGENCY KILL SWITCH ACTIVE</Badge>
                 )}

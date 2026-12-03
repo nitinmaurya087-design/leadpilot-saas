@@ -6,15 +6,18 @@ import com.leadpilot.repository.*;
 import com.leadpilot.security.TenantContext;
 import com.leadpilot.service.AuditService;
 import com.leadpilot.service.CredentialCryptoService;
+import com.leadpilot.service.GoogleOAuthService;
 import com.leadpilot.service.OllamaAiService;
 import com.leadpilot.service.RealChannelTransports;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.*;
 
@@ -31,6 +34,7 @@ public class OperationalController {
     private final WorkspaceProviderConfigRepository providerConfigRepository;
     private final CredentialCryptoService cryptoService;
     private final RealChannelTransports realChannelTransports;
+    private final GoogleOAuthService googleOAuthService;
     private final OllamaAiService ollamaAiService;
     private final OutboundChannelAdapters.ProviderRegistry providerRegistry;
     private final AuditService auditService;
@@ -46,6 +50,7 @@ public class OperationalController {
         WorkspaceProviderConfigRepository providerConfigRepository,
         CredentialCryptoService cryptoService,
         RealChannelTransports realChannelTransports,
+        GoogleOAuthService googleOAuthService,
         OllamaAiService ollamaAiService,
         OutboundChannelAdapters.ProviderRegistry providerRegistry,
         AuditService auditService
@@ -60,6 +65,7 @@ public class OperationalController {
         this.providerConfigRepository = providerConfigRepository;
         this.cryptoService = cryptoService;
         this.realChannelTransports = realChannelTransports;
+        this.googleOAuthService = googleOAuthService;
         this.ollamaAiService = ollamaAiService;
         this.providerRegistry = providerRegistry;
         this.auditService = auditService;
@@ -189,6 +195,26 @@ public class OperationalController {
     public Map<String, Object> integrationOAuthConfig(@PathVariable String providerCode) {
         UUID workspaceId = TenantContext.requireWorkspaceId();
         return providerRegistry.oauthConfigPreview(workspaceId, providerCode);
+    }
+
+    @GetMapping("/integrations/gmail_oauth/authorize")
+    public Map<String, Object> startGmailOAuth() {
+        return googleOAuthService.createAuthorizationPayload(TenantContext.get());
+    }
+
+    @GetMapping("/integrations/gmail_oauth/callback")
+    public ResponseEntity<Void> gmailOAuthCallback(
+        @RequestParam(required = false) String code,
+        @RequestParam(required = false) String state,
+        @RequestParam(required = false) String error
+    ) {
+        String redirectUrl = googleOAuthService.handleOAuthCallback(code, state, error);
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
+    }
+
+    @PostMapping("/integrations/gmail_oauth/disconnect")
+    public Map<String, Object> disconnectGmailOAuth() {
+        return googleOAuthService.disconnect(TenantContext.get());
     }
 
     public record SaveProviderConfigRequest(

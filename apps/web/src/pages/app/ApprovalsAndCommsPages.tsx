@@ -484,8 +484,13 @@ export function EmailStudioPage() {
               />
             </div>
             <Button className="w-full" disabled={!activeLead || draftMut.isPending} onClick={() => draftMut.mutate()}>
-              <Sparkles className="h-4 w-4" /> Generate Message
+              <Sparkles className="h-4 w-4" /> {draftMut.isPending ? 'Generating via AI...' : 'Generate Message'}
             </Button>
+            {(draftMut.error || rewriteMut.error) && (
+              <div role="alert" className="rounded-xl border border-white/30 bg-[#111111] p-3 text-xs text-white">
+                {((draftMut.error || rewriteMut.error) as Error).message}
+              </div>
+            )}
 
             <div className="border-t border-[#292929] pt-4 space-y-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-[#A1A1A1]">Reusable Email Templates</p>

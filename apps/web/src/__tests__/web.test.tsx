@@ -269,4 +269,81 @@ describe('LeadPilot Web Public Routes, Interactive Controls & Auth Guard', () =>
     });
     expect(screen.getByText(/Hi, Jordan/i)).toBeInTheDocument();
   });
+
+  it('submits forgot-password and reset-password forms against real auth API', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/forgot-password')) {
+        return new Response(JSON.stringify({ accepted: true, simulated: false, message: 'Password reset instructions sent.' }), { status: 200 });
+      }
+      if (url.endsWith('/auth/reset-password')) {
+        return new Response(JSON.stringify({ reset: true, message: 'Password updated cleanly.' }), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const fp = renderAt('/forgot-password');
+    fireEvent.change(screen.getByLabelText(/Registered Email Address/i), { target: { value: 'broker@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Send Reset Link/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Password reset instructions sent\./i)).toBeInTheDocument();
+    });
+    fp.unmount();
+
+    renderAt('/reset-password?token=valid-reset-tok-123');
+    fireEvent.change(screen.getByLabelText(/^New Password/i), { target: { value: 'StrongPass99!' } });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password/i), { target: { value: 'StrongPass99!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Password/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Password updated cleanly\./i)).toBeInTheDocument();
+    });
+  });
+
+  it('displays Gmail OAuth callback status and Connect/Disconnect controls cleanly', async () => {
+    const prodSession = {
+      accessToken: 'jwt-prod-token',
+      refreshToken: 'refresh-prod',
+      expiresInSeconds: 3600,
+      demoMode: false,
+      user: {
+        id: 'u-prod', email: 'owner@example.com', fullName: 'Owner User', title: 'Owner',
+        avatarInitials: 'OU', emailVerified: true, twoFactorEnabled: false, isSuperAdmin: false,
+        onboardingCompleted: true, createdAt: new Date().toISOString(),
+      },
+      activeWorkspace: {
+        id: 'ws-prod', organizationId: 'org-prod', organizationName: 'Apex Brokerage',
+        name: 'Apex Workspace', slug: 'apex', industryCode: 'real-estate', industryName: 'Real Estate',
+        timezone: 'UTC', locale: 'en-US', currency: 'USD', role: 'ORG_OWNER',
+        permissions: ['INTEGRATIONS_MANAGE'], isDemo: false, planCode: 'STARTER', emergencyKillSwitch: false,
+      },
+      workspaces: [],
+    };
+    prodSession.workspaces = [prodSession.activeWorkspace as never];
+    localStorage.setItem('leadpilot_access_token', 'jwt-prod-token');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        return new Response(JSON.stringify(prodSession), { status: 200 });
+      }
+      if (url.endsWith('/integrations')) {
+        return new Response(JSON.stringify({
+          items: [{
+            id: 'g1', providerCode: 'gmail_oauth', displayName: 'Gmail API (OAuth 2.0)',
+            category: 'EMAIL', status: 'CONNECTED', isExternalLive: true,
+            adapterClass: 'GmailOAuthTransport', healthMessage: 'Connected Google account: owner@gmail.com',
+            requiredEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'],
+          }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ items: [], tasks: [] }), { status: 200 });
+    });
+
+    renderAt('/app/integrations?provider=gmail_oauth&status=connected&email=owner%40gmail.com');
+    await waitFor(() => {
+      expect(screen.getAllByText(/Gmail OAuth connected cleanly \(owner@gmail\.com\)\./i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /Disconnect Gmail/i })).toBeInTheDocument();
+      expect(screen.getByText(/PRODUCTION MODE — APPROVAL GATE ENFORCED/i)).toBeInTheDocument();
+    });
+  });
 });

@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.*;
 
@@ -66,7 +67,13 @@ public class OllamaAiService {
             }
             HttpResponse<String> resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                return new OllamaStatus(true, false, ollamaBaseUrl, configuredModel, List.of(), "HTTP " + resp.statusCode());
+                String hint = switch (resp.statusCode()) {
+                    case 401, 403 -> "HTTP " + resp.statusCode() + " (Invalid or missing OLLAMA_API_KEY)";
+                    case 402 -> "HTTP 402 (Ollama Cloud credits or plan required)";
+                    case 429 -> "HTTP 429 (Ollama rate limit exceeded)";
+                    default -> "HTTP " + resp.statusCode();
+                };
+                return new OllamaStatus(true, false, ollamaBaseUrl, configuredModel, List.of(), hint);
             }
             JsonNode root = objectMapper.readTree(resp.body());
             List<String> models = new ArrayList<>();
@@ -256,19 +263,24 @@ public class OllamaAiService {
                 }
 
                 HttpResponse<String> response = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() == 402 || response.statusCode() == 404 || response.statusCode() == 429) {
+                int sc = response.statusCode();
+                if (sc == 401 || sc == 403) {
                     String detail = extractErrorMessage(response.body());
-                    lastUpstreamError = new ResponseStatusException(
-                        HttpStatus.BAD_GATEWAY,
-                        "AI provider error from Ollama (" + modelToUse + "): HTTP " + response.statusCode() + detail
+                    throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "AI provider authentication failed on Ollama (" + modelToUse + "): HTTP " + sc + " (check OLLAMA_API_KEY)" + detail
                     );
+                }
+                if (sc == 402 || sc == 404 || sc == 429 || sc >= 500) {
+                    String detail = extractErrorMessage(response.body());
+                    lastUpstreamError = mapRetryableOllamaError(sc, modelToUse, detail);
                     continue;
                 }
-                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                if (sc < 200 || sc >= 300) {
                     String detail = extractErrorMessage(response.body());
                     throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY,
-                        "AI provider error from Ollama (" + modelToUse + "): HTTP " + response.statusCode() + detail
+                        "AI provider error from Ollama (" + modelToUse + "): HTTP " + sc + detail
                     );
                 }
 
@@ -284,11 +296,20 @@ public class OllamaAiService {
 
                 return new AiGenerationResult(modelToUse, promptTokens + evalTokens, durationMs, parsedJson);
             } catch (ResponseStatusException rse) {
-                if (rse.getStatusCode().value() == 502 && candidates.size() > 1) {
+                int code = rse.getStatusCode().value();
+                if (code == 401 || code == 403) {
+                    throw rse;
+                }
+                if ((code == 402 || code == 429 || code == 502) && candidates.size() > 1) {
                     lastUpstreamError = rse;
                     continue;
                 }
                 throw rse;
+            } catch (HttpTimeoutException tex) {
+                throw new ResponseStatusException(
+                    HttpStatus.GATEWAY_TIMEOUT,
+                    "AI provider request timed out on Ollama (" + modelToUse + ") after " + requestTimeoutMs + "ms."
+                );
             } catch (Exception ex) {
                 throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
@@ -420,5 +441,22 @@ public class OllamaAiService {
         }
         String clean = body.replaceAll("\\s+", " ").trim();
         return clean.isEmpty() ? "" : " — " + (clean.length() > 160 ? clean.substring(0, 160) : clean);
+    }
+
+    private ResponseStatusException mapRetryableOllamaError(int statusCode, String modelToUse, String detail) {
+        return switch (statusCode) {
+            case 402 -> new ResponseStatusException(
+                HttpStatus.PAYMENT_REQUIRED,
+                "AI provider billing/credits required on Ollama (" + modelToUse + "): HTTP 402" + detail
+            );
+            case 429 -> new ResponseStatusException(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "AI provider rate limit exceeded on Ollama (" + modelToUse + "): HTTP 429" + detail
+            );
+            default -> new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                "AI provider error from Ollama (" + modelToUse + "): HTTP " + statusCode + detail
+            );
+        };
     }
 }

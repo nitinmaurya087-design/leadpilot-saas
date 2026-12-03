@@ -7,7 +7,7 @@ import { AppShell } from './components/AppShell';
 import { SeoHead } from './components/SeoHead';
 import { LoadingState } from './components/ui';
 import { CatalogPage, HomePage } from './pages/public/PublicPages';
-import { LoginPage, SignupPage } from './pages/public/AuthPages';
+import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage } from './pages/public/AuthPages';
 import { DashboardPage } from './pages/app/DashboardPage';
 import { DiscoveryPage, LeadDetailPage, LeadsPage } from './pages/app/LeadsPages';
 import { ApprovalsPage, CallingPage, EmailStudioPage, InboxPage } from './pages/app/ApprovalsAndCommsPages';
@@ -70,6 +70,8 @@ export function AppRoutes() {
         <Route path="/cookies" element={<CatalogPage pageKey="cookies" />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
 
       {/* Protected Multi-Tenant SaaS Application */}

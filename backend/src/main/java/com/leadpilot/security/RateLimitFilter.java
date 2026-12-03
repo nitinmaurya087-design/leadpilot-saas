@@ -17,10 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
     private final int maxRequestsPerMinute;
+    private final int maxAuthResetRequestsPerMinute;
     private final ConcurrentHashMap<String, Deque<Long>> requestWindows = new ConcurrentHashMap<>();
 
-    public RateLimitFilter(@Value("${leadpilot.security.rate-limit-per-minute:600}") int maxRequestsPerMinute) {
+    public RateLimitFilter(
+        @Value("${leadpilot.security.rate-limit-per-minute:600}") int maxRequestsPerMinute,
+        @Value("${leadpilot.security.reset-rate-limit-per-minute:10}") int maxAuthResetRequestsPerMinute
+    ) {
         this.maxRequestsPerMinute = maxRequestsPerMinute;
+        this.maxAuthResetRequestsPerMinute = maxAuthResetRequestsPerMinute;
     }
 
     @Override
@@ -33,7 +38,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        String clientKey = request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
+        String path = request.getRequestURI() != null ? request.getRequestURI() : "";
+        boolean isResetRoute = path.endsWith("/auth/forgot-password") || path.endsWith("/auth/reset-password");
+        int limit = isResetRoute ? maxAuthResetRequestsPerMinute : maxRequestsPerMinute;
+        String ip = request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
+        String clientKey = (isResetRoute ? "reset:" : "api:") + ip;
         long now = System.currentTimeMillis();
         long cutoff = now - 60_000L;
 
@@ -42,10 +51,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             while (!window.isEmpty() && window.peekFirst() < cutoff) {
                 window.pollFirst();
             }
-            if (window.size() >= maxRequestsPerMinute) {
+            if (window.size() >= limit) {
                 response.setStatus(429);
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                response.getWriter().write("{\"code\":\"RATE_LIMIT_EXCEEDED\",\"message\":\"Too many API requests; retry shortly.\"}");
+                response.getWriter().write("{\"code\":\"RATE_LIMIT_EXCEEDED\",\"message\":\"Too many requests; retry shortly.\"}");
                 return;
             }
             window.addLast(now);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Eye, EyeOff, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { Badge, Button, Card } from '../../components/ui';
 
@@ -133,6 +133,12 @@ export function LoginPage() {
               </div>
             </div>
 
+            <div className="flex items-center justify-end">
+              <Link to="/forgot-password" className="text-xs text-[#A1A1A1] hover:text-white underline underline-offset-4">
+                Forgot password?
+              </Link>
+            </div>
+
             <Button type="submit" disabled={submitting} className="w-full">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               {submitting ? 'Signing in...' : 'Sign In'}
@@ -257,6 +263,193 @@ export function SignupPage() {
           <p className="text-xs text-[#A1A1A1] text-center">
             Already have an account?{' '}
             <Link to="/login" className="text-white underline underline-offset-4">Sign In</Link>
+          </p>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const { api, notify } = useAuth();
+  const [email, setEmail] = useState('');
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setStatusMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await api.forgotPassword(email.trim());
+      setStatusMsg(res.message);
+      notify('Reset instructions processed.', 'success');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send password reset email');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+      <div className="mb-8">
+        <h1 className="text-3xl font-semibold tracking-tight text-white">Reset Your Password</h1>
+        <p className="mt-1.5 text-sm text-[#A1A1A1]">
+          Enter your LeadPilot email address to receive a single-use password reset link valid for 20 minutes.
+        </p>
+      </div>
+      <Card title="Password Recovery" subtitle="Transactional SMTP delivery with SHA-256 hashed single-use tokens.">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div role="alert" className="rounded-xl border border-white/40 bg-[#111111] px-3.5 py-2.5 text-xs text-white">
+              {error}
+            </div>
+          )}
+          {statusMsg && (
+            <div role="status" className="rounded-xl border border-[#292929] bg-[#111111] px-3.5 py-3 text-xs text-white flex items-start gap-2">
+              <CheckCircle2 className="h-4 w-4 text-white shrink-0 mt-0.5" />
+              <span>{statusMsg}</span>
+            </div>
+          )}
+          <div>
+            <label htmlFor="fp-email" className="block text-xs font-medium text-[#A1A1A1] mb-1.5">
+              Registered Email Address *
+            </label>
+            <input
+              id="fp-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              className="w-full rounded-xl border border-[#292929] bg-black px-3.5 py-2.5 text-sm text-white min-h-[44px]"
+            />
+          </div>
+          <Button type="submit" disabled={submitting} className="w-full">
+            <Mail className="h-4 w-4" aria-hidden="true" />
+            {submitting ? 'Sending Reset Link...' : 'Send Reset Link'}
+          </Button>
+          <p className="text-xs text-[#A1A1A1] text-center">
+            Remembered your password?{' '}
+            <Link to="/login" className="text-white underline underline-offset-4">Back to Sign In</Link>
+          </p>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+export function ResetPasswordPage() {
+  const { api, notify } = useAuth();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const token = searchParams.get('token') ?? '';
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!token.trim()) {
+      setError('Missing password reset token. Open the link from your email or request a new reset.');
+      return;
+    }
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError('Password must be at least 8 characters and include at least one letter and one number.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.resetPassword(token.trim(), newPassword);
+      setSuccessMsg(res.message);
+      notify('Password updated! Redirecting to login...', 'success');
+      setTimeout(() => navigate('/login'), 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset password');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+      <div className="mb-8">
+        <h1 className="text-3xl font-semibold tracking-tight text-white">Choose a New Password</h1>
+        <p className="mt-1.5 text-sm text-[#A1A1A1]">
+          Updating your password invalidates all previous refresh sessions across devices.
+        </p>
+      </div>
+      <Card title="Complete Password Reset" subtitle="Minimum 8 characters with letters and numbers.">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div role="alert" className="rounded-xl border border-white/40 bg-[#111111] px-3.5 py-2.5 text-xs text-white">
+              {error}
+            </div>
+          )}
+          {successMsg && (
+            <div role="status" className="rounded-xl border border-[#292929] bg-[#111111] px-3.5 py-3 text-xs text-white flex items-start gap-2">
+              <CheckCircle2 className="h-4 w-4 text-white shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+          <div>
+            <label htmlFor="rp-new" className="block text-xs font-medium text-[#A1A1A1] mb-1.5">
+              New Password *
+            </label>
+            <div className="relative">
+              <input
+                id="rp-new"
+                type={showPw ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded-xl border border-[#292929] bg-black px-3.5 py-2.5 pr-11 text-sm text-white min-h-[44px]"
+              />
+              <button
+                type="button"
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPw((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#A1A1A1] hover:text-white"
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="rp-confirm" className="block text-xs font-medium text-[#A1A1A1] mb-1.5">
+              Confirm New Password *
+            </label>
+            <input
+              id="rp-confirm"
+              type={showPw ? 'text' : 'password'}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full rounded-xl border border-[#292929] bg-black px-3.5 py-2.5 text-sm text-white min-h-[44px]"
+            />
+          </div>
+          <Button type="submit" disabled={submitting || Boolean(successMsg)} className="w-full">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            {submitting ? 'Updating Password...' : 'Update Password'}
+          </Button>
+          <p className="text-xs text-[#A1A1A1] text-center">
+            <Link to="/forgot-password" className="text-white underline underline-offset-4">Request a new reset link</Link>
           </p>
         </form>
       </Card>
