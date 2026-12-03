@@ -72,8 +72,10 @@ leadpilot:
 springdoc:
   api-docs:
     path: /api/v1/openapi.json
+    enabled: ${leadpilot.security.expose-api-docs:${leadpilot.demo-mode:true}}
   swagger-ui:
     path: /swagger-ui.html
+    enabled: ${leadpilot.security.expose-api-docs:${leadpilot.demo-mode:true}}
 
 management:
   endpoints:
