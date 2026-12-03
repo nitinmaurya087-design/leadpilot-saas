@@ -27,6 +27,8 @@ spring:
     enabled: true
     baseline-on-migrate: false
     locations: classpath:db/migration
+    postgresql:
+      transactional-lock: ${FLYWAY_PG_TRANSACTIONAL_LOCK:true}
 
 leadpilot:
   demo-mode: ${LEADPILOT_DEMO_MODE:true}

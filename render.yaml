@@ -22,8 +22,14 @@ services:
       - key: SPRING_DATASOURCE_URL
         sync: false
       - key: SPRING_DATASOURCE_USERNAME
-        sync: false
+        value: "neondb_owner"
       - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_FLYWAY_URL
+        sync: false
+      - key: SPRING_FLYWAY_USER
+        value: "neondb_owner"
+      - key: SPRING_FLYWAY_PASSWORD
         sync: false
       - key: LEADPILOT_JWT_SECRET
         generateValue: true
